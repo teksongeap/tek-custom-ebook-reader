@@ -59,7 +59,7 @@
     throttleTime
   } from 'rxjs';
   import Fa from 'svelte-fa';
-  import { swipe } from 'svelte-gestures';
+  import { swipe, type SwipeCustomEvent } from 'svelte-gestures';
   import type {
     BookmarkManager,
     PageManager,
@@ -227,8 +227,6 @@
   let currentSectionId = '';
 
   let currentSectionSourceHref = '';
-
-  let swipeStartedWithTouch = false;
 
   let sectionJumpToken = 0;
 
@@ -1379,25 +1377,13 @@
     }
   }
 
-  function onSwipe(ev: CustomEvent<{ direction: 'top' | 'right' | 'left' | 'bottom' | null }>) {
+  function onSwipe(ev: SwipeCustomEvent) {
     if (!concretePageManager || sectionJumpPending || $skipKeyDownListener$) return;
-    if (!swipeStartedWithTouch) return;
+    if (ev.detail.pointerType !== 'touch') return;
     if (ev.detail.direction !== 'left' && ev.detail.direction !== 'right') return;
     const swipeLeft = ev.detail.direction === 'left';
     const nextPage = verticalMode ? !swipeLeft : swipeLeft;
     concretePageManager.flipPage(nextPage ? 1 : -1);
-  }
-
-  function onSwipePointerDown(ev: PointerEvent) {
-    swipeStartedWithTouch = ev.pointerType === 'touch';
-  }
-
-  function onSwipeTouchStart() {
-    swipeStartedWithTouch = true;
-  }
-
-  function onSwipeMouseDown() {
-    swipeStartedWithTouch = false;
   }
 
   function onKeydown(ev: KeyboardEvent) {
@@ -1535,9 +1521,6 @@
     class:book-content--ignore-publisher-text-colors={ignorePublisherFontColors}
     class="book-content m-auto"
     use:swipe={{ timeframe: 500, minSwipeDistance: $swipeThreshold$, touchAction: 'pan-y' }}
-    on:pointerdown={onSwipePointerDown}
-    on:touchstart={onSwipeTouchStart}
-    on:mousedown={onSwipeMouseDown}
     on:swipe={onSwipe}
   >
     <div class="book-content-motion" bind:this={motionEl}>
