@@ -1,6 +1,13 @@
 {
-  "extends": ["config:js-app", ":automergeAll", ":automergeBranch"],
+  "extends": ["config:js-app"],
   "packageRules": [
+    {
+      "matchManagers": ["!github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "branch",
+      "platformAutomerge": false
+    },
     {
       "matchDatasources": ["docker"],
       "matchPackageNames": ["node"],
