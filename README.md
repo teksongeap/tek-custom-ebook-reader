@@ -1,178 +1,212 @@
-<img src="assets/readme/icon.png" align="left" style="margin-right: 1rem;" alt="logo">
+# <img src="assets/readme/icon.png" width="42" height="42" alt=""> とく Ebook Reader
 
-## とく Ebook Reader
+Read EPUB, HTMLZ, and plain text books in your browser. Switch between horizontal and vertical writing, look up words with a dictionary extension, and keep highlights, notes, and reading statistics alongside each book.
 
-とく Ebook Reader is a customized browser ebook reader for multilanguage reading, progress tracking, and dictionary lookup workflows. It is based on [TTU Reader](https://github.com/ttu-ttu/ebook-reader) and keeps compatibility with TTU-style book data and the default `ttu-reader-data` storage root.
+とく is a fork of [TTU Reader](https://github.com/ttu-ttu/ebook-reader). It keeps TTU's default `ttu-reader-data` storage folder. You can read locally without an account, install the reader as a web app, and use it offline.
 
-The app runs fully in the browser (can be used offline), can be installed as a PWA, and is designed to work well with extensions such as Yomitan, DeepL, and Read Aloud. Now with reader reference layer, so that you have functioning search and a Table of Contents that fully respects the hierarchy of the EPUB's original table of contents, so this isn't just some fancy light novel slop funnel. Enjoy, king. Please don't attempt to upgrade to Svelte 5.
+[Quick start](#quick-start) · [Keyboard shortcuts](#keyboard-shortcuts) · [Reading settings](#reading-settings) · [Backups and sync](#backups-and-sync) · [Troubleshooting](#troubleshooting) · [Development](#development) · [Self-hosting](#self-hosting)
 
-## Features
+## Quick start
 
-- Import EPUB, HTMLZ, and plain text books from files or folders.
-- Read in continuous or paginated mode with horizontal or vertical writing.
-- Navigate with keyboard, swipe, wheel, tap-to-flip margins, table of contents, chapter jumps, bookmarks, and character-position jumps.
-- Use auto-scroll in continuous mode and glide or instant page transitions in paginated mode.
-- Customize themes, custom themes, bundled Japanese fonts, user-uploaded fonts, font size, line height, paragraph spacing, page columns, reader margins, vertical kerning, VPAL, text orientation, justification, and pretty wrapping.
-- Tune Japanese and Korean learning behavior with furigana/ruby text hiding modes, spoiler image blur, hover focus, custom reading points, selection-to-bookmark, avoid-page-break pagination, and a character counter.
-- Highlight selected text with color-coded annotations, optional comments, an annotation list, jump-to-highlight, edit, delete, and export/sync support.
-- Track reading time, characters read, speed, completion, session history, freeze positions, idle rollback, skip thresholds, dictionary popup detection, reading goals, and completion behavior.
-- Search for text within the book
-- Footnotes are fully navigable and even provide a preview popup so you don't have to jump to the actual note (depends on the book however, some books are just made special, you can always add regex in settings Data tab if I forgot one)
-- Review statistics with date ranges, title filters, overview charts, summaries, heatmaps, aggregation modes, copy/export actions, and selective deletion.
-- Manage a local library with covers, progress, sorting, selection, deletion, import/export, external placeholders, and bug-report logs.
-- Import, export, and sync book data, bookmarks, annotations, statistics, reading goals, audiobook progress, and subtitles.
-- Store data in the browser, ZIP backups, Google Drive, OneDrive, or a browser-supported filesystem source.
-- Configure automatic import/export up, down, or both ways with new-only or overwrite behavior.
-- Request persistent browser storage, use offline/installable PWA support, and optionally keep the screen awake while reading.
+1. **Import a book.** In the library, choose **Import → Import File(s)** or drag an `.epub`, `.htmlz`, or `.txt` file onto the page. On supported browsers, you can also import a folder. To restore an exported ZIP, use **Import Backup**.
+2. **Set up your shelves.** **Up next** shows up to five recently opened, unfinished books. Under **Your shelves**, create collections and sort each one by title, language, progress, or when you opened or added a book. Use **All books** to browse the full library.
+3. **Open a book and choose a layout.** In **Settings → Reader**, choose continuous scrolling or paginated reading, then set the writing direction. In paginated mode, press the left arrow to advance through vertical text.
+4. **Find a passage.** Expand nested chapters in the table of contents, search the book text, or use **Jump to Position** to enter a character number. Follow a recognized footnote link to preview the note or jump to it.
+5. **Mark your place.** Press **B** to save a bookmark and **R** to return. To keep several passages, select text within a single section and choose a highlight color. Add an optional Markdown note. The **Annotations** panel lets you search, filter by section or color, and jump back to a passage.
 
-## Usage
+The reader opens the last book when available. **More reader actions** contains bookmarks, the image gallery, and completion controls. Restarting a finished book keeps its annotations and reading history. Use **Back to library** to switch books. Before reading offline, open the installed or hosted app online and load the book and fonts you plan to use.
 
-Open the app and import books from the manager by selecting files, selecting a folder on supported desktop browsers, or dragging files/folders onto the page. The manager stores local books in the browser database unless you import from or open an external source.
+## Keyboard shortcuts
 
-Reader controls are available from the reader header and footer. The header includes table of contents, bookmarks, completion, statistics, image gallery, settings, and library actions. The footer shows tracker state, sync state, and reading progress.
+[Reading](#reading) · [Navigation](#navigation) · [Highlights and notes](#highlights-and-notes) · [Gallery and statistics](#gallery-and-statistics) · [Library and dialogs](#library-and-dialogs)
 
-For EPUBs with malformed HTML, enable `Settings -> Data -> Epub Import Fixes` and reimport the book (use this if all the text looks clickable for some reason). Plain text imports use the file name as the title, split paragraphs around Japanese punctuation, and split sections around 10,000 characters.
+Reader shortcuts use physical key positions where available. Press one key at a time without modifiers unless a combination is shown. If a shortcut stops working, close any open dialog or gallery and click back into the book.
 
-Most reading data is local-first. Export or configure sync if you want a backup or want to move between devices.
+### Reading
 
-## Keybinds
+| Key   | Action                                                                                                                    |
+| ----- | ------------------------------------------------------------------------------------------------------------------------- |
+| `B`   | Save or replace the book's bookmark. In paginated mode, **Selection to Bookmark** lets you bookmark the selected passage. |
+| `R`   | Return to the saved bookmark.                                                                                             |
+| `T`   | Pick a reading point, then click or tap the desired spot. In continuous mode, enable **Custom Reading Point** first.      |
+| `P`   | Pause or resume the reading tracker.                                                                                      |
+| `F`   | Freeze or release the position used by the tracker while you look elsewhere in the book.                                  |
+| `Esc` | Close a footnote preview.                                                                                                 |
 
-Keys are bound by physical key code where available.
+Enable **Settings → Statistics → Enable Statistics** to use the tracker. Freezing a position and pausing the timer are separate controls.
 
-| Key                                     | Action                         |
-| --------------------------------------- | ------------------------------ |
-| <kbd>Space</kbd>                        | Toggle auto-scroll             |
-| <kbd>A</kbd> / <kbd>D</kbd>             | Change auto-scroll speed       |
-| <kbd>B</kbd>                            | Save bookmark                  |
-| <kbd>R</kbd>                            | Return to bookmark             |
-| <kbd>T</kbd>                            | Select custom reading point    |
-| <kbd>P</kbd>                            | Toggle tracker                 |
-| <kbd>F</kbd>                            | Toggle tracker freeze position |
-| <kbd>PageDown</kbd> / <kbd>PageUp</kbd> | Next or previous page/image    |
-| <kbd>N</kbd> / <kbd>M</kbd>             | Previous or next chapter       |
-| <kbd>Esc</kbd>                          | Close image gallery            |
+### Navigation
 
-## Storage And Sync
+Use these keys in **either reading mode**. In continuous mode a page step scrolls about 95% of the reading area, keeping a little overlap.
 
-Available targets:
+| Key         | Horizontal writing | Vertical writing |
+| ----------- | ------------------ | ---------------- |
+| `Page Down` | Next page          | Next page        |
+| `Page Up`   | Previous page      | Previous page    |
+| `N`         | Previous chapter   | Next chapter     |
+| `M`         | Next chapter       | Previous chapter |
 
-- Browser database for the local library.
-- ZIP backup files for portable import/export.
-- Google Drive and OneDrive through OAuth.
-- Filesystem storage on browsers that support the File System Access API.
+**Paginated mode** adds directional page turns. Left and right follow the writing direction.
 
-Exports can include:
+| Key                                          | Horizontal writing           | Vertical writing             |
+| -------------------------------------------- | ---------------------------- | ---------------------------- |
+| `←`                                          | Previous page                | Next page                    |
+| `→`                                          | Next page                    | Previous page                |
+| `↑`                                          | Previous page                | Previous page                |
+| `↓`                                          | Next page                    | Next page                    |
+| `Enter` or `Space` on the continuation arrow | Continue to the next section | Continue to the next section |
 
-- Book data
-- Bookmarks/progress
-- Annotations
-- Statistics
-- Reading goals
-- Audiobook playback positions for [ttu-whispersync](https://github.com/Renji-XD/ttu-whispersync)
-- Persisted subtitles from compatible audiobook workflows
+The paginated reader also maps `A` to `←` and `D` to `→`. The auto-scroll shortcuts can intercept these letters, so use the arrow keys for reliable page turns.
 
-Automatic import/export can run when opening or reading books. `New Only` uses modification times, so keep device clocks reasonably aligned when syncing across devices.
+**Continuous mode**
 
-## Security
+| Key     | Action                      |
+| ------- | --------------------------- |
+| `Space` | Start or stop auto-scroll.  |
+| `A`     | Increase auto-scroll speed. |
+| `D`     | Decrease auto-scroll speed. |
 
-This app has no backend. External storage credentials and refresh tokens are stored locally in the browser. For custom Google Drive or OneDrive sources, the app can encrypt source data with a password that is not stored. Losing that password means the source cannot be recovered.
+### Highlights and notes
 
-The browser password manager option is convenient but shifts trust to the browser and any software that can trigger credential requests. The safest setup is to keep local encryption enabled and enter the password only when storage actions need it.
+Select text with the mouse or touch. While the color toolbar is visible, press a number to save the highlight and open its note editor. Press `Esc` to keep just the highlight.
 
-Browser storage can still be evicted by the browser or operating system. Enable persistent storage where supported, and keep backups or sync targets for data you care about.
+| `1` Yellow | `2` Green | `3` Blue    | `4` Pink | `5` Violet |
+| ---------- | --------- | ----------- | -------- | ---------- |
+| Parse      | Connect   | Investigate | Critique | Compress   |
 
-## Local Development
+| Where                                         | Key                | Action                                                                               |
+| --------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| Focused highlight                             | `Enter` or `Space` | Open its note card.                                                                  |
+| Open card                                     | `E`                | Add or edit a note. You can also double-click the highlight.                         |
+| Open card                                     | `S`                | Expand or collapse a long note.                                                      |
+| Open card                                     | `Esc`              | Close the card.                                                                      |
+| Note editor or Annotations panel editor       | `Enter`            | Save the note.                                                                       |
+| Either editor                                 | `Shift` + `Enter`  | Insert a line break.                                                                 |
+| Either editor                                 | `Esc`              | Cancel the edit.                                                                     |
+| Popup editor                                  | `Delete`           | **Immediately delete the entire highlight and note.** Use `Backspace` to erase text. |
+| Focused resize handle in the popup editor     | Arrow keys         | Resize by 16 pixels. Hold `Shift` to resize by 32 pixels.                            |
+| Focused **Show more** or **Show less** button | `Enter` or `Space` | Expand or collapse the note.                                                         |
 
-Requirements: Node.js and pnpm.
-cd into the main folder and run:
+After expanding a note with `S`, press `Shift` + `Tab` from **Show less** to focus the **expanded note text**. These keys then scroll the note independently of the book.
+
+| Key                            | Action                                   |
+| ------------------------------ | ---------------------------------------- |
+| `↑` / `↓`                      | Scroll up / down one line.               |
+| `Page Up` or `Shift` + `Space` | Scroll up one page.                      |
+| `Page Down` or `Space`         | Scroll down one page.                    |
+| `Home` / `End`                 | Jump to the beginning / end of the note. |
+
+Outside the editor, navigating the book also dismisses an open note card or footnote preview. This includes the arrow keys, `Page Up`, `Page Down`, `Home`, `End`, `A`, `D`, `N`, `M`, and `R`.
+
+### Gallery and statistics
+
+| Where         | Key                      | Action                                                                                                |
+| ------------- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| Image gallery | `←`, `↑`, or `Page Up`   | Previous image.                                                                                       |
+| Image gallery | `→`, `↓`, or `Page Down` | Next image.                                                                                           |
+| Image gallery | `Esc`                    | Close the gallery.                                                                                    |
+| Statistics    | `T`                      | Cycle through Today, This Week, This Month, and This Year. Choose Custom in settings for other dates. |
+| Statistics    | `A`                      | Cycle the summary grouping through None, Date, and Title.                                             |
+
+### Library and dialogs
+
+| Where                                  | Key                     | Action                                                                                |
+| -------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------- |
+| Library or collection search field     | `Esc`                   | Clear the search.                                                                     |
+| Collection name field                  | `Enter`                 | Save a collection with a nonempty name.                                               |
+| Arrange collections                    | `Space` or `Enter`      | Pick up or drop the focused collection. Choose **Done** to save the order.            |
+| While moving a collection              | `↑` / `↓`               | Move it up / down one position.                                                       |
+| While moving a collection              | `Esc`                   | Cancel the current move and restore its previous order.                               |
+| Collection, export, or restart dialogs | `Tab` / `Shift` + `Tab` | Move forward / backward through controls within the dialog.                           |
+| Collection, export, or restart dialogs | `Esc`                   | Dismiss the dialog. In a collection, cancel a move or clear the focused search first. |
+| Jump to Position                       | `Enter`                 | Confirm the character number.                                                         |
+| Storage password field                 | `Enter`                 | Unlock the storage source.                                                            |
+
+## Reading settings
+
+- **Reader** — Choose or create a theme, use a bundled Japanese font or upload your own, and adjust font size, line height, paragraph spacing, margins, and alignment. Vertical writing also offers kerning, VPAL, and text orientation. Paginated reading supports columns, instant or glide transitions, touch swipes, and **Tap to Flip**. You can disable wheel navigation, show a character counter, and keep the screen awake on supported devices.
+- **Language study** — Try a dictionary extension such as Yomitan. Use **Hide furigana** to practice reading without ruby hints, **Hover Focus** to follow a passage, or **Blur image** to hide illustrations until you reveal them. Adjust **Annotation Hover Delay** if notes appear while you're looking up words.
+- **Sound** — Turn app sounds on or off, adjust volume, and preview page-turn sounds independently of the page animation.
+- **Statistics** — Set reading goals, configure automatic pauses, and choose how to handle idle time, dictionary lookups, and large jumps. Review time, characters read, and speed in the overview, heatmaps, and summary. Filter by title or date before copying or exporting results.
+
+## Backups and sync
+
+Books and reading data live in the current browser profile by default. Clearing site data or switching to a different domain can leave you without access to that library. Request [persistent storage](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist) in **Settings → Data** and keep a separate backup.
+
+### Move a library to another device
+
+1. In the library, choose **Export** for the whole library or select individual books and choose **Export selected books**.
+2. In **Export books**, include **Book data**, **Reading progress**, and **Annotations** to bring the text, images, bookmarks, highlights, and notes. You can also include **Statistics**, **Reading goals**, **Audiobook** playback positions for [ttu-whispersync](https://github.com/Renji-XD/ttu-whispersync), and **Subtitles**. Choose **Export** to download the ZIP.
+3. On the other device, choose **Import → Import Backup** and select the ZIP. Open a book and check its bookmark and notes before clearing the original library.
+
+Collection names, membership, and shelf order are stored locally and aren't part of a book export.
+
+### Use an external source
+
+Configure Google Drive, OneDrive, or a folder on browsers that support filesystem access. Under **Settings → Data → Auto Import/Export**, choose **Down** to import when opening a book, **Up** to export changes periodically while reading, **All** for both directions, or **Off** for manual transfers.
+
+The automatic reader sync covers progress, statistics, goals, audiobook positions, and subtitles. Include **Annotations** in a manual export to transfer highlights and notes.
+
+**New Only** compares modification times, so keep device clocks aligned. **Overwrite** replaces destination data. Make a ZIP backup before switching sources or overwriting a library.
+
+Custom cloud sources can encrypt their saved connection details with a password. Keep that password somewhere safe. The reader cannot recover it. If you let a password manager remember it, anyone able to use that saved login may be able to unlock the source. If you change OAuth clients, the new client may have access to a different set of files.
+
+## Troubleshooting
+
+| Symptom                                                        | What to try                                                                                                                              |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Search jumps near a passage or a footnote has no preview       | If Search shows **Older import**, back up your book and reimport the original file to rebuild its navigation data.                       |
+| An EPUB has broken layout or unusually long clickable passages | In **Settings → Data → Epub Import Fixes**, try **Standard**, then **Extended** if needed. Reimport the EPUB after changing the setting. |
+| A book uses unusual footnote links                             | Check **Footnote Target Regex** and **Footnote Backlink Regex** in **Settings → Data**. Preview support depends on the book's markup.    |
+| A text file has unexpected chapters                            | TXT imports use the filename as the title, split long lines around punctuation, and create sections at roughly 10,000 characters.        |
+| The book opens on the wrong page                               | Check the saved bookmark with `R` and review **Auto Bookmark** and **Custom Reading Point** in Reader settings.                          |
+
+## Development
+
+Use Node.js 24 and the pnpm version pinned in [package.json](package.json). Run commands from the repository root. The web app lives in [apps/web](apps/web) and uses Svelte 4. Keep the Svelte 4 compatibility limits in [Renovate](.github/renovate.json) in place.
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
+pnpm --dir apps/web exec svelte-kit sync
 pnpm dev
 ```
 
-The dev server runs the web app from `apps/web`.
-
-Useful checks:
+Open the local URL printed by Vite. To run the checks used by [CI](.github/workflows/ci.yml) and preview the production build, use the following commands.
 
 ```sh
+pnpm exec eslint .
 pnpm --dir apps/web check
-pnpm check
-pnpm check:pretty
-```
-
-Build the static app:
-
-```sh
+pnpm --dir apps/web test
 pnpm build
+pnpm --dir apps/web preview
 ```
 
-The production build is written to `apps/web/build`.
+Renovate can merge minor and patch updates after checks pass. Major upgrades and GitHub Actions changes require manual review and merge.
 
-## Self Hosting
+## Self-hosting
 
-### Docker
+**Static hosting.** Run `pnpm build` after installing dependencies. Publish the contents of `apps/web/build` at the site root, including the generated `404.html` fallback. Use HTTPS for offline support outside localhost.
+
+**Docker.** From the repository root, run `docker compose up --build` and open [localhost:9010](http://localhost:9010). To build and run the image directly on [localhost:8080](http://localhost:8080), use the following commands.
 
 ```sh
 docker build -t toku-ebook-reader -f apps/web/Dockerfile .
 docker run --name toku-ebook-reader -d -p 8080:80 toku-ebook-reader
 ```
 
-Open [http://localhost:8080](http://localhost:8080).
+### Optional cloud storage
 
-### Docker Compose
+Local reading and ZIP backups work without cloud credentials. For a hosted build, register each provider's OAuth redirect URL using your deployment's `/auth` route, for example `https://reader.example.com/auth`. Set the corresponding client IDs in `apps/web/.env.local` before building.
 
-```sh
-docker-compose up
+```dotenv
+VITE_BASE_PATH=https://reader.example.com
+VITE_STORAGE_ROOT_NAME=ttu-reader-data
+VITE_GDRIVE_CLIENT_ID=
+VITE_ONEDRIVE_CLIENT_ID=
 ```
 
-Open [http://localhost:9010](http://localhost:9010).
-
-### Static Hosting
-
-```sh
-pnpm install
-pnpm build
-```
-
-Serve `apps/web/build` with any static HTTP server. Then cd into apps/web and run:
-
-```sh
-pnpm preview
-```
-
-Alternatively you can also use:
-
-```sh
-npx serve apps/web/build
-```
-
-## Environment
-
-For self-hosted external storage, create OAuth apps with redirect URLs that match your deployment, then set the needed values in `apps/web/.env.local`.
-
-```sh
-VITE_BASE_PATH="https://your-reader.example"
-VITE_STORAGE_ROOT_NAME="ttu-reader-data"
-
-VITE_GDRIVE_CLIENT_ID=""
-VITE_GDRIVE_CLIENT_SECRET=""
-VITE_GDRIVE_AUTH_ENDPOINT="https://accounts.google.com/o/oauth2/v2/auth"
-VITE_GDRIVE_TOKEN_ENDPOINT="https://oauth2.googleapis.com/token"
-VITE_GDRIVE_REFRESH_ENDPOINT="https://oauth2.googleapis.com/token"
-VITE_GDRIVE_REVOKE_ENDPOINT="https://oauth2.googleapis.com/revoke"
-VITE_GDRIVE_SCOPE="https://www.googleapis.com/auth/drive.file"
-
-VITE_ONEDRIVE_CLIENT_ID=""
-VITE_ONEDRIVE_CLIENT_SECRET=""
-VITE_ONEDRIVE_AUTH_ENDPOINT="https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize"
-VITE_ONEDRIVE_TOKEN_ENDPOINT="https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
-VITE_ONEDRIVE_DISCOVERY="https://login.microsoftonline.com/consumers/v2.0/.well-known/openid-configuration"
-VITE_ONEDRIVE_SCOPE="files.readwrite"
-```
-
-Google Drive and OneDrive sources are scoped to the OAuth client that created them, so data created with one client may not be visible to another.
+`VITE_BASE_PATH` sets the public URL used in page metadata. Keep the storage root unchanged to reuse an existing TTU folder. See [env.ts](apps/web/src/lib/data/env.ts) for provider endpoints, scopes, and defaults. [Vite bundles exposed environment values into the browser app](https://vite.dev/guide/env-and-mode#env-variables), so keep private client secrets out of `VITE_*` variables.
 
 ## License
 
-BSD-3-Clause. See [LICENSE](LICENSE).
+[BSD 3-Clause](LICENSE). Based on [ッツ Reader](https://github.com/ttu-ttu/ebook-reader).
