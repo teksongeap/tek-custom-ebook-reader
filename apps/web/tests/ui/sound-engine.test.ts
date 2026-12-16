@@ -390,37 +390,44 @@ test('Fold is the default page sound', async () => {
   motion.cancel();
 });
 
-test('collapse follows motion and stays independent of the reading page sound preference', () => {
+test('collapse schedules the preview envelopes once for the shelf duration', () => {
   const f = fixture();
-  f.engine.beginCollapseMotion().update(0.3, 4, 1);
+  assert.equal(f.engine.beginCollapseMotion(0.44), undefined);
   assert.equal(f.created, 0);
   f.engine.configure(true, 0.4, false);
   f.engine.unlock();
-  const motion = f.engine.beginCollapseMotion();
-  motion.update(0.1, 4, 1);
-  const earlyPitch = f.sources[0].frequency.value;
-  const earlyHarmonic = f.gains[2].targets.at(-2)!.value;
-  f.context.currentTime = 0.7;
-  motion.update(0.8, 4, 1);
-  assert.ok(f.sources[0].frequency.value < earlyPitch, 'pitch contracts with visual progress');
-  assert.ok(f.gains[2].targets.at(-2)!.value < earlyHarmonic, 'the upper note fades away');
-  assert.ok(f.sources.every((source) => source.stops.at(-1)! > f.context.currentTime));
-  motion.finish();
-  assert.ok(f.sources.every((source) => source.stops.at(-1) === f.context.currentTime + 0.035));
+  f.engine.beginCollapseMotion(0.44);
+  const score = getCollapseSoundVoices(0.44);
+  assert.equal(f.sources.length, score.length);
+  score.forEach((voice, index) => {
+    const source = f.sources[index];
+    const gain = f.gains[index + 2];
+    assert.deepEqual(source.starts, [0.005]);
+    assert.deepEqual(gain.targets, []);
+    assert.deepEqual(
+      gain.ramps,
+      voice.gain.slice(1).map(({ time, value }) => ({
+        at: time + 0.005,
+        value
+      }))
+    );
+    assert.equal(source.stops[0], 0.005 + voice.duration + 0.005);
+  });
 });
 
 test('reversing a collapse or muting cancels held voices without another cue', () => {
   const f = fixture();
   f.engine.unlock();
-  const first = f.engine.beginCollapseMotion();
-  first.update(0.5, 4, 1);
-  const second = f.engine.beginCollapseMotion();
-  assert.ok(f.sources.slice(0, 2).every((source) => source.stops.at(-1) === 0.005));
-  second.update(0.4, 4, 1);
+  const cancel = f.engine.beginCollapseMotion(0.44);
+  f.context.currentTime = 0.1;
+  f.engine.beginCollapseMotion(0.3);
+  assert.ok(f.sources.slice(0, 2).every((source) => source.stops.at(-1) === 0.1 + 0.005));
+  f.context.currentTime = 0.2;
+  cancel?.();
+  assert.ok(f.sources.slice(0, 2).every((source) => source.stops.length === 2));
   f.engine.configure(false, 0.4, true);
-  second.update(0.9, 4, 1);
   assert.equal(f.sources.length, 4);
-  assert.ok(f.sources.every((source) => source.stops.at(-1) === 0.005));
+  assert.ok(f.sources.slice(2).every((source) => source.stops.at(-1) === 0.2 + 0.005));
   f.advance();
   assert.ok(f.sources.every((source) => source.disconnected));
 });

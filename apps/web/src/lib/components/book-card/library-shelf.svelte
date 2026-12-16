@@ -64,7 +64,7 @@
     if (collapsing && viewport) {
       cancelCollapse = followCollapseAnimation(
         viewport,
-        () => soundDesign.beginCollapseMotion(),
+        (duration) => soundDesign.beginCollapseMotion(duration),
         () => soundDesign.play('collapse')
       );
     }

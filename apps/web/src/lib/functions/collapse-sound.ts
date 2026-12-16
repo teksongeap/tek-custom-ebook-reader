@@ -4,7 +4,6 @@
  * All rights reserved.
  */
 
-import type { PageMotionSound } from './page-motion-sound.ts';
 import { notes, voice, type SoundVoice } from './sound-voice.ts';
 
 /** The upper note fades first as the shelf contracts. */
@@ -35,61 +34,32 @@ export function getCollapseSoundVoices(duration = 0.19): SoundVoice[] {
   ];
 }
 
-/** Follow the rendered height so CSS easing, interruption, and reduced motion stay congruent. */
+/** Schedule once on the audio clock so dropped frames cannot retrigger the attack. */
 export function followCollapseAnimation(
   element: HTMLElement,
-  begin: () => PageMotionSound,
+  begin: (duration: number) => (() => void) | undefined,
   instant: () => void
 ) {
-  let frame: number | undefined;
-  let motion: PageMotionSound | undefined;
-  let stopped = false;
+  let stopSound: (() => void) | undefined;
   const cancel = () => {
-    if (stopped) return;
-    stopped = true;
-    if (frame !== undefined) cancelAnimationFrame(frame);
-    motion?.cancel();
+    cancelAnimationFrame(frame);
+    stopSound?.();
+    stopSound = undefined;
   };
-  frame = requestAnimationFrame(() => {
-    if (stopped) return;
-    if (!element.isConnected) {
-      cancel();
-      return;
-    }
+  const frame = requestAnimationFrame(() => {
+    if (!element.isConnected) return;
     const animation = element
       .getAnimations?.()
       .find((item) => (item as CSSTransition).transitionProperty === 'height');
     if (!animation?.effect) {
-      stopped = true;
       instant();
       return;
     }
-    const effect = animation.effect as KeyframeEffect;
-    const keyframes = effect.getKeyframes();
-    const start = parseFloat(String(keyframes[0]?.height));
-    const end = parseFloat(String(keyframes.at(-1)?.height));
-    motion = begin();
-    const sample = () => {
-      if (stopped) return;
-      if (!element.isConnected) {
-        cancel();
-        return;
-      }
-      const progress =
-        Number.isFinite(start) && Number.isFinite(end) && start > end
-          ? (start - element.getBoundingClientRect().height) / (start - end)
-          : (effect.getComputedTiming().progress ?? 0);
-      motion?.update(Math.min(1, Math.max(0, progress)), 4, 1);
-      frame = requestAnimationFrame(sample);
-    };
-    sample();
-    void animation.finished.then(() => {
-      if (stopped) return;
-      stopped = true;
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      motion?.update(1, 0, 1);
-      motion?.finish();
-    }, cancel);
+    const timing = animation.effect.getComputedTiming();
+    const remaining = Number(timing.endTime) - Number(timing.localTime);
+    if (!Number.isFinite(remaining) || remaining < 60) return;
+    stopSound = begin(remaining / 1000);
+    void animation.finished.then(cancel, cancel);
   });
   return cancel;
 }

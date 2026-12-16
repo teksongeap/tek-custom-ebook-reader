@@ -5,7 +5,6 @@
  */
 
 import { gatherLandingTime, getPageSoundVoices, type PageSoundStyle } from './page-sounds.ts';
-import { getCollapseSoundVoices } from './collapse-sound.ts';
 import { createVoice, type SoundPoint } from './sound-voice.ts';
 
 export interface PageMotionSound {
@@ -39,11 +38,11 @@ function sample(points: SoundPoint[], time: number) {
 export function createPageMotionSound(
   context: AudioContext,
   destination: AudioNode,
-  style: PageSoundStyle | 'collapse',
+  style: PageSoundStyle,
   isAudible: () => boolean,
   onClose: () => void
 ): PageMotionSound {
-  const score = style === 'collapse' ? getCollapseSoundVoices() : getPageSoundVoices(style);
+  const score = getPageSoundVoices(style);
   const duration = Math.max(...score.map((voice) => voice.offset + voice.duration));
   const voices: ReturnType<typeof createVoice>[] = [];
   let closed = false;
@@ -114,9 +113,7 @@ export function createPageMotionSound(
           const { source, gain, pan } = voices[index];
           const time = scoreTime - voice.offset;
           const active = time >= 0 && time < voice.duration && phase < 1;
-          const level = active
-            ? sample(voice.gain, time) * (gather || style === 'collapse' ? 1 : energy)
-            : 0;
+          const level = active ? sample(voice.gain, time) * (gather ? 1 : energy) : 0;
           // Smooth across animation frames, especially when the spring reverses.
           source.frequency.setTargetAtTime(sample(voice.frequency, time), now, 0.012);
           if (pan && voice.pan)

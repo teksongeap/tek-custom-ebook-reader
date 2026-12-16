@@ -79,7 +79,6 @@ export class SoundEngine {
   private generation = 0;
   private disposed = false;
   private pageMotions = new Set<PageMotionSound>();
-  private collapseMotion: PageMotionSound | undefined;
 
   constructor(
     private createContext: () => AudioContext | undefined,
@@ -226,30 +225,32 @@ export class SoundEngine {
     return motion;
   }
 
-  beginCollapseMotion(): PageMotionSound {
-    this.collapseMotion?.cancel();
+  beginCollapseMotion(duration: number) {
+    for (const group of this.playing) if (group.cue === 'collapse') this.release(group);
     if (
       this.disposed ||
       !this.enabled ||
       !this.volume ||
       !this.isVisible() ||
-      !this.context ||
-      !this.master ||
-      this.context.state !== 'running'
+      this.context?.state !== 'running' ||
+      !this.master
     )
-      return silentPageMotion;
-    let motion: PageMotionSound = silentPageMotion;
-    motion = createPageMotionSound(
-      this.context,
-      this.master,
-      'collapse',
-      () => this.enabled && !!this.volume && this.isVisible(),
-      () => {
-        if (this.collapseMotion === motion) this.collapseMotion = undefined;
-      }
-    );
-    if (motion !== silentPageMotion) this.collapseMotion = motion;
-    return motion;
+      return;
+
+    try {
+      const group = this.render(
+        'collapse',
+        this.context.currentTime + 0.005,
+        this.pageSoundStyle,
+        duration
+      );
+      return () => {
+        if (this.playing.has(group)) this.release(group);
+      };
+    } catch (_) {
+      this.stop();
+      return undefined;
+    }
   }
 
   dispose() {
@@ -262,7 +263,6 @@ export class SoundEngine {
   }
 
   private stop() {
-    this.collapseMotion?.cancel();
     for (const motion of this.pageMotions) motion.cancel();
     this.lastPlayed = -Infinity;
     this.generation += 1;
@@ -291,13 +291,13 @@ export class SoundEngine {
     }
   }
 
-  private render(cue: SoundCue, at: number, pageStyle: PageSoundStyle) {
+  private render(cue: SoundCue, at: number, pageStyle: PageSoundStyle, collapseDuration?: number) {
     const context = this.context!;
     const score =
       cue === 'page'
         ? getPageSoundVoices(pageStyle)
         : cue === 'collapse'
-          ? getCollapseSoundVoices()
+          ? getCollapseSoundVoices(collapseDuration)
           : interfaceSounds[cue];
     let count = score.length;
     for (const group of this.playing) count += group.sources.size;
@@ -329,6 +329,7 @@ export class SoundEngine {
       group.sources.add(source);
       source.stop(start + voice.duration + 0.005);
     }
+    return group;
   }
 
   private automate(parameter: AudioParam, points: SoundPoint[], at: number) {
