@@ -7,7 +7,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SoundEngine, type SoundCue } from '../../src/lib/functions/sound-engine.ts';
-import { type PageSoundStyle } from '../../src/lib/functions/page-sounds.ts';
+import { interfaceSounds } from '../../src/lib/functions/interface-sounds.ts';
+import { getCollapseSoundVoices } from '../../src/lib/functions/collapse-sound.ts';
+import {
+  getPageSoundVoices,
+  pageSoundOptions,
+  type PageSoundStyle
+} from '../../src/lib/functions/page-sounds.ts';
 
 const flush = async () => {
   await Promise.resolve();
@@ -19,6 +25,7 @@ const flush = async () => {
 function fixture(initialState = 'running') {
   type FakeSource = {
     frequency: ReturnType<typeof parameter>;
+    setPeriodicWave: (wave: Float32Array) => void;
     onended: (() => void) | undefined;
     starts: number[];
     stops: (number | undefined)[];
@@ -29,6 +36,8 @@ function fixture(initialState = 'running') {
     stop: (at?: number) => void;
   };
   const sources: FakeSource[] = [];
+  const waves: Float32Array[] = [];
+  const instruments: Float32Array[] = [];
   const gains: ReturnType<typeof parameter>[] = [];
   const panners: {
     pan: ReturnType<typeof parameter>;
@@ -47,11 +56,13 @@ function fixture(initialState = 'running') {
     return {
       value: 0,
       targets: [] as { value: number; at: number }[],
+      ramps: [] as { value: number; at: number }[],
       cancelScheduledValues() {},
       setValueAtTime(value: number) {
         this.value = value;
       },
-      linearRampToValueAtTime(value: number) {
+      linearRampToValueAtTime(value: number, at: number) {
+        this.ramps.push({ value, at });
         this.value = value;
       },
       exponentialRampToValueAtTime(value: number) {
@@ -66,6 +77,9 @@ function fixture(initialState = 'running') {
   function source(): FakeSource {
     const node = {
       frequency: parameter(),
+      setPeriodicWave(wave: Float32Array) {
+        instruments.push(wave);
+      },
       onended: undefined as (() => void) | undefined,
       starts: [] as number[],
       stops: [] as (number | undefined)[],
@@ -101,6 +115,10 @@ function fixture(initialState = 'running') {
       gains.push(gain);
       return { gain, connect() {}, disconnect() {} };
     },
+    createPeriodicWave(_real: Float32Array, imaginary: Float32Array) {
+      waves.push(imaginary);
+      return imaginary;
+    },
     createOscillator: source,
     createStereoPanner: () => {
       const panner = {
@@ -126,6 +144,8 @@ function fixture(initialState = 'running') {
     engine,
     context,
     sources,
+    waves,
+    instruments,
     gains,
     panners,
     get created() {
@@ -172,12 +192,16 @@ test('a semantic cue replaces its ordinary click and bursts are limited', async 
   f.engine.play('complete');
   f.engine.play('click');
   await flush();
-  assert.equal(f.sources.length, 6, 'only the completion melody is scheduled');
+  assert.equal(
+    f.sources.length,
+    interfaceSounds.complete.length,
+    'only the completion melody is scheduled'
+  );
   for (let index = 0; index < 20; index += 1) {
     f.engine.play('click');
     await flush();
   }
-  assert.equal(f.sources.length, 6);
+  assert.equal(f.sources.length, interfaceSounds.complete.length);
 });
 
 test('an async save is audible even immediately after a button click', async () => {
@@ -188,9 +212,11 @@ test('an async save is audible even immediately after a button click', async () 
   f.context.currentTime += 0.01;
   f.engine.play('save');
   await flush();
-  assert.equal(f.sources.length, 4);
-  assert.equal(f.sources[0].stops.at(-1), undefined, 'the earlier click is stopped');
-  assert.equal(f.sources[1].stops.at(-1), undefined);
+  assert.equal(f.sources.length, interfaceSounds.click.length + interfaceSounds.save.length);
+  const end = f.context.currentTime + 0.005;
+  assert.deepEqual(f.gains[1].ramps, [{ value: 0, at: end }], 'the click fades before it stops');
+  assert.equal(f.sources[0].stops.at(-1), end);
+  assert.equal(f.sources[1].stops.at(-1), end);
 });
 
 test('button clicks stay brief and drop has more body than pickup', async () => {
@@ -217,7 +243,9 @@ test('quick pickup/drop pairs stay audible without accumulating overlapping voic
     await flush();
     assert.ok(f.sources.length > previousCount, `${cue} is not lost to burst limiting`);
     assert.ok(
-      f.sources.slice(0, previousCount).every((source) => source.stops.at(-1) === undefined)
+      f.sources
+        .slice(0, previousCount)
+        .every((source) => source.stops.at(-1)! <= f.context.currentTime + 0.005)
     );
     f.context.currentTime += 0.01;
   }
@@ -233,9 +261,9 @@ test('mute cancels queued and already scheduled sounds immediately', async () =>
   f.engine.configure(true, 0.4, true);
   f.engine.play('complete');
   await flush();
-  assert.equal(f.sources.length, 6);
+  assert.equal(f.sources.length, interfaceSounds.complete.length);
   f.engine.configure(false, 0.4, true);
-  assert.ok(f.sources.every((node) => node.stops.at(-1) === undefined));
+  assert.ok(f.sources.every((node) => node.stops.at(-1) === 0.005));
   f.advance();
   assert.ok(f.sources.every((node) => node.disconnected));
 });
@@ -250,7 +278,7 @@ test('page-turn preference affects pages while other interface sounds remain ava
   f.engine.play('page');
   f.engine.play('open');
   await flush();
-  assert.equal(f.sources.length, 2);
+  assert.equal(f.sources.length, interfaceSounds.open.length);
 });
 
 test('volume clamps invalid ranges and zero volume cancels playback', async () => {
@@ -335,13 +363,13 @@ test('page motion follows animation phase and only ends when the animation settl
   motion.update(0.7, 0.8, 1);
   assert.ok(f.sources[0].frequency.value > earlyFrequency);
   assert.ok(
-    f.gains[1].targets.at(-1)!.value > 0,
+    f.gains[1].targets.at(-2)!.value > 0,
     'audio remains tied to motion beyond the old clip duration'
   );
   assert.ok(f.sources.every((source) => source.stops.at(-1)! > 0.4));
   f.context.currentTime = 0.63;
   motion.finish();
-  assert.ok(f.sources.every((source) => source.stops.at(-1) === 0.635));
+  assert.ok(f.sources.every((source) => source.stops.at(-1) === f.context.currentTime + 0.035));
   const stopCounts = f.sources.map((source) => source.stops.length);
   motion.update(0.8, 1, 1);
   assert.deepEqual(
@@ -371,14 +399,14 @@ test('collapse follows motion and stays independent of the reading page sound pr
   const motion = f.engine.beginCollapseMotion();
   motion.update(0.1, 4, 1);
   const earlyPitch = f.sources[0].frequency.value;
-  const earlyHarmonic = f.gains[2].targets.at(-1)!.value;
+  const earlyHarmonic = f.gains[2].targets.at(-2)!.value;
   f.context.currentTime = 0.7;
   motion.update(0.8, 4, 1);
   assert.ok(f.sources[0].frequency.value < earlyPitch, 'pitch contracts with visual progress');
-  assert.ok(f.gains[2].targets.at(-1)!.value < earlyHarmonic, 'the upper harmonic narrows away');
+  assert.ok(f.gains[2].targets.at(-2)!.value < earlyHarmonic, 'the upper note fades away');
   assert.ok(f.sources.every((source) => source.stops.at(-1)! > f.context.currentTime));
   motion.finish();
-  assert.ok(f.sources.every((source) => source.stops.at(-1) === 0.705));
+  assert.ok(f.sources.every((source) => source.stops.at(-1) === f.context.currentTime + 0.035));
 });
 
 test('reversing a collapse or muting cancels held voices without another cue', () => {
@@ -404,13 +432,13 @@ test('Swell retains its authored swell and landing as a selectable alternative',
   const motion = f.engine.beginPageMotion();
   assert.equal(f.sources.length, 3);
   motion.update(0.7, 1, 1, 0.2);
-  assert.equal(f.gains[1].targets.at(-1)!.value, 0);
+  assert.equal(f.gains[1].targets.at(-2)!.value, 0);
   f.context.currentTime = 0.5;
   motion.update(0.98, 0.1, 1, 0.02);
-  assert.ok(f.gains[1].targets.at(-1)!.value > 0);
+  assert.ok(f.gains[1].targets.at(-2)!.value > 0);
   f.context.currentTime = 0.52;
   motion.finish();
-  assert.ok(Math.abs(f.sources[0].stops.at(-1)! - 0.605) < 0.00001);
+  assert.ok(Math.abs(f.sources[0].stops.at(-1)! - 0.665) < 0.00001);
   assert.ok(f.sources[1].stops.at(-1)! < f.sources[0].stops.at(-1)!);
   const sourceCount = f.sources.length;
   motion.finish();
@@ -538,4 +566,87 @@ test('every cue uses short, finite envelopes and disconnects ended sources', asy
   }
   f.advance();
   assert.ok(f.sources.every((node) => node.disconnected));
+});
+
+test('the instrument bank is lazy and shares waveforms between previews and motion', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  assert.equal(f.waves.length, 0);
+  f.engine.play('page', 'fold');
+  await flush();
+  assert.equal(f.waves.length, 2);
+  f.advance();
+  f.engine.beginPageMotion('fold');
+  assert.equal(f.waves.length, 2);
+  assert.equal(f.instruments.length, 4);
+  assert.equal(f.instruments[0], f.instruments[2]);
+  assert.equal(f.instruments[1], f.instruments[3]);
+  assert.ok(f.waves.every((wave) => wave[0] === 0 && wave[1] === 1 && wave[2] > 0));
+});
+
+test('every voice starts and ends at silence with valid, ordered automation', () => {
+  const scores = [
+    ...Object.values(interfaceSounds),
+    ...pageSoundOptions.map(({ id }) => getPageSoundVoices(id)),
+    getCollapseSoundVoices()
+  ];
+  for (const score of scores) {
+    for (const voice of score) {
+      assert.equal(voice.gain[0].value, 0);
+      assert.equal(voice.gain.at(-1)!.value, 0);
+      assert.ok(voice.gain.some((point) => point.value > 0));
+      for (const points of [voice.frequency, voice.gain, voice.pan ?? []]) {
+        points.forEach((point, index) => {
+          assert.ok(Number.isFinite(point.value));
+          assert.ok(index ? point.time > points[index - 1].time : point.time === 0);
+          if (point.curve === 'exponential')
+            assert.ok(points[index - 1].value > 0 && point.value > 0);
+        });
+      }
+    }
+  }
+});
+
+test('disabling page cues fades an active preview without stopping an interface cue', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  f.engine.play('open');
+  await flush();
+  const count = f.sources.length;
+  f.context.currentTime = 0.1;
+  f.engine.play('page');
+  await flush();
+  assert.ok(f.sources.length > count);
+  f.context.currentTime = 0.13;
+  f.engine.configure(true, 0.4, false);
+  const end = f.context.currentTime + 0.005;
+  assert.ok(f.sources.slice(0, count).every((node) => node.stops.at(-1)! > end));
+  assert.ok(f.sources.slice(count).every((node) => node.stops.at(-1) === end));
+});
+
+test('rapid previews fade the previous chord and bypass the ordinary click cooldown', async () => {
+  const f = fixture();
+  f.engine.preview('complete');
+  await flush();
+  const count = f.sources.length;
+  f.context.currentTime = 0.05;
+  f.engine.preview('click');
+  await flush();
+  assert.equal(f.sources.length, count + interfaceSounds.click.length);
+  assert.ok(f.sources.slice(0, count).every((node) => node.stops.at(-1) === 0.055));
+});
+
+test('a full voice budget fades the oldest cue to make room for a new one', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  f.engine.play('book');
+  await flush();
+  f.context.currentTime = 0.1;
+  f.engine.play('complete');
+  await flush();
+  const count = interfaceSounds.book.length;
+  assert.equal(f.sources.length, count + interfaceSounds.complete.length);
+  assert.ok(
+    f.sources.slice(0, count).every((node) => node.stops.at(-1) === f.context.currentTime + 0.005)
+  );
 });

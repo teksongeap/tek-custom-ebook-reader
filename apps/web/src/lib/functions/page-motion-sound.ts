@@ -4,13 +4,9 @@
  * All rights reserved.
  */
 
-import {
-  gatherLandingTime,
-  getPageSoundVoices,
-  type PageSoundStyle,
-  type SoundPoint
-} from './page-sounds.ts';
+import { gatherLandingTime, getPageSoundVoices, type PageSoundStyle } from './page-sounds.ts';
 import { getCollapseSoundVoices } from './collapse-sound.ts';
+import { createVoice, type SoundPoint } from './sound-voice.ts';
 
 export interface PageMotionSound {
   update(progress: number, speed: number, direction: 1 | -1, remainingSeconds?: number): void;
@@ -49,20 +45,23 @@ export function createPageMotionSound(
 ): PageMotionSound {
   const score = style === 'collapse' ? getCollapseSoundVoices() : getPageSoundVoices(style);
   const duration = Math.max(...score.map((voice) => voice.offset + voice.duration));
-  const voices: { source: OscillatorNode; gain: GainNode; pan?: StereoPannerNode }[] = [];
+  const voices: ReturnType<typeof createVoice>[] = [];
   let closed = false;
   let finishing = false;
   const gather = style === 'gather' || style === 'current';
   let endedVoices = 0;
 
-  const close = () => {
+  const close = (release = 0.005) => {
     if (closed) return;
     closed = true;
     for (const { source, gain } of voices) {
       try {
-        gain.gain.cancelScheduledValues(context.currentTime);
-        gain.gain.setTargetAtTime(0, context.currentTime, 0.001);
-        source.stop(context.currentTime + 0.005);
+        const now = context.currentTime;
+        const held = gain.gain.value;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(held, now);
+        gain.gain.setTargetAtTime(0, now, release / 7);
+        source.stop(now + release);
       } catch (_) {
         /* A device interruption may already have ended the voice. */
       }
@@ -72,25 +71,11 @@ export function createPageMotionSound(
 
   try {
     for (const voice of score) {
-      const source = context.createOscillator();
-      const gain = context.createGain();
-      const pan =
-        voice.pan && typeof context.createStereoPanner === 'function'
-          ? context.createStereoPanner()
-          : undefined;
-      voices.push({ source, gain, pan });
-      source.type = 'sine';
-      source.frequency.value = voice.frequency[0].value;
-      gain.gain.value = 0;
-      source.connect(gain);
-      if (pan) {
-        gain.connect(pan);
-        pan.connect(destination);
-      } else gain.connect(destination);
+      const nodes = createVoice(context, destination, voice);
+      voices.push(nodes);
+      const { source, disconnect } = nodes;
       source.onended = () => {
-        source.disconnect();
-        gain.disconnect();
-        pan?.disconnect();
+        disconnect();
         endedVoices += 1;
         if (endedVoices === voices.length && !closed) {
           closed = true;
@@ -129,19 +114,17 @@ export function createPageMotionSound(
           const { source, gain, pan } = voices[index];
           const time = scoreTime - voice.offset;
           const active = time >= 0 && time < voice.duration && phase < 1;
-          const peak = Math.max(...voice.gain.map((point) => point.value));
-          const body = style === 'scan' || style === 'collapse' || gather ? 0 : peak * 0.1;
           const level = active
-            ? (sample(voice.gain, time) + body) * (gather || style === 'collapse' ? 1 : energy)
+            ? sample(voice.gain, time) * (gather || style === 'collapse' ? 1 : energy)
             : 0;
-          source.frequency.setTargetAtTime(sample(voice.frequency, Math.max(0, time)), now, 0.003);
+          // Smooth across animation frames, especially when the spring reverses.
+          source.frequency.setTargetAtTime(sample(voice.frequency, time), now, 0.012);
           if (pan && voice.pan)
-            pan.pan.setTargetAtTime(sample(voice.pan, Math.max(0, time)) * direction, now, 0.003);
+            pan.pan.setTargetAtTime(sample(voice.pan, time) * direction, now, 0.012);
           gain.gain.cancelScheduledValues(now);
-          gain.gain.setTargetAtTime(level, now, gather ? 0.001 : 0.003);
-          // Silence a stalled/background frame stream without leaving a held tone.
-          gain.gain.setValueAtTime(level, now + 0.06);
-          gain.gain.linearRampToValueAtTime(0, now + 0.1);
+          gain.gain.setTargetAtTime(level, now, gather ? 0.006 : 0.01);
+          // A second target fades from the current level even if frames stall.
+          gain.gain.setTargetAtTime(0, now + 0.06, 0.009);
           source.stop(now + 2);
         });
       } catch (_) {
@@ -150,7 +133,7 @@ export function createPageMotionSound(
     },
     finish() {
       if (!gather) {
-        close();
+        close(0.035);
         return;
       }
       if (closed || finishing) return;
@@ -168,10 +151,10 @@ export function createPageMotionSound(
           gain.gain.cancelScheduledValues(now);
           gain.gain.setValueAtTime(held, now);
           if (localTime >= 0)
-            gain.gain.linearRampToValueAtTime(sample(voice.gain, localTime), now + 0.002);
+            gain.gain.linearRampToValueAtTime(sample(voice.gain, localTime), now + 0.006);
           for (const point of voice.gain) {
             const offset = point.time - localTime;
-            if (offset <= (localTime >= 0 ? 0.002 : 0)) continue;
+            if (offset <= (localTime >= 0 ? 0.006 : 0)) continue;
             if (point.curve === 'exponential')
               gain.gain.exponentialRampToValueAtTime(point.value, now + offset);
             else gain.gain.linearRampToValueAtTime(point.value, now + offset);
@@ -182,6 +165,6 @@ export function createPageMotionSound(
         close();
       }
     },
-    cancel: close
+    cancel: () => close()
   };
 }

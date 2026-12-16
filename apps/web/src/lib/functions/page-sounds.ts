@@ -4,35 +4,23 @@
  * All rights reserved.
  */
 
+import { notes, strike, voice, type SoundVoice } from './sound-voice.ts';
+
 export type PageSoundStyle = 'gather' | 'current' | 'ribbon' | 'fold' | 'scan';
 
 export const defaultPageSoundStyle: PageSoundStyle = 'fold';
 
 export const gatherLandingTime = 0.085;
 
-export interface SoundPoint {
-  time: number;
-  value: number;
-  curve?: 'linear' | 'exponential';
-}
-
-export interface PageSoundVoice {
-  frequency: SoundPoint[];
-  gain: SoundPoint[];
-  pan?: SoundPoint[];
-  offset: number;
-  duration: number;
-}
-
 export const pageSoundOptions: { id: PageSoundStyle; label: string; description: string }[] = [
-  { id: 'fold', label: 'A · Fold', description: 'A pitch dip that bends back into place' },
+  { id: 'fold', label: 'A · Fold', description: 'A soft dip and a higher answering tone' },
   {
     id: 'gather',
     label: 'B · Swell',
-    description: 'A small swell with a clean, weighted landing'
+    description: 'A gentle swell that settles on a low note'
   },
-  { id: 'ribbon', label: 'C · Ribbon', description: 'A continuous sweep across the stereo field' },
-  { id: 'scan', label: 'D · Scan', description: 'Four quick steps passing into the next page' }
+  { id: 'ribbon', label: 'C · Ribbon', description: 'Two tones gliding across the stereo field' },
+  { id: 'scan', label: 'D · Scan', description: 'Four overlapping notes rising in sequence' }
 ];
 
 export function normalizePageSoundStyle(value: unknown): PageSoundStyle {
@@ -40,149 +28,102 @@ export function normalizePageSoundStyle(value: unknown): PageSoundStyle {
   return pageSoundOptions.find((option) => option.id === value)?.id ?? defaultPageSoundStyle;
 }
 
-const root = 587.33;
-const third = 739.989;
-const fifth = 880;
-const octave = 1174.659;
+const { D4: root, Fs4: third, A4: fifth, D5: octave } = notes;
 
-function envelope(level: number, duration: number, attack = 0.002): SoundPoint[] {
-  return [
-    { time: 0, value: 0 },
-    { time: attack, value: level },
-    { time: Math.max(attack, 0.009), value: level * 0.72 },
-    { time: duration * 0.22, value: level * 0.72 },
-    { time: duration - 0.002, value: 0.0001, curve: 'exponential' },
-    { time: duration, value: 0 }
-  ];
-}
-
-/** Shared scores for real-time playback and downloadable audio samples. */
-export function getPageSoundVoices(style: PageSoundStyle): PageSoundVoice[] {
+/** Instant turns and animation-driven turns share the same curves. */
+export function getPageSoundVoices(style: PageSoundStyle): SoundVoice[] {
   switch (style) {
     case 'current':
-    case 'gather': {
-      const foundation: SoundPoint[] = Array.from({ length: 13 }, (_, step) => {
-        const progress = step / 12;
-        return {
-          time: 0.006 * progress,
-          value: 0.035 * (0.5 - 0.5 * Math.cos(Math.PI * progress))
-        };
-      });
-      foundation.push(
-        { time: 0.012, value: 0.0252 },
-        { time: 0.032, value: 0.0001, curve: 'exponential' },
-        { time: 0.035, value: 0 }
-      );
+    case 'gather':
       return [
-        {
-          frequency: [{ time: 0, value: root }],
-          gain: [
+        voice('felt', fifth, [
+          { time: 0, value: 0 },
+          { time: 0.025, value: 0.012 },
+          { time: 0.06, value: 0.055 },
+          { time: gatherLandingTime, value: 0.078 },
+          { time: 0.126, value: 0.032, curve: 'exponential' },
+          { time: 0.215, value: 0.0003, curve: 'exponential' },
+          { time: 0.22, value: 0 }
+        ]),
+        strike('felt', root, 0.103, 0.127, gatherLandingTime - 0.006),
+        strike('glass', octave, 0.029, 0.116, gatherLandingTime + 0.008, 0.1)
+      ];
+    case 'ribbon': {
+      const sweep = [
+        { time: 0, value: -0.46 },
+        { time: 0.098, value: 0.08 },
+        { time: 0.19, value: 0.46 }
+      ];
+      return [
+        voice(
+          'felt',
+          [
+            { time: 0, value: third },
+            { time: 0.046, value: 381 },
+            { time: 0.122, value: 432 },
+            { time: 0.18, value: fifth }
+          ],
+          [
             { time: 0, value: 0 },
-            { time: 0.025, value: 0.008 },
-            { time: 0.065, value: 0.035 },
-            { time: 0.083, value: 0.07 },
-            { time: gatherLandingTime, value: 0.22 },
-            { time: 0.092, value: 0.1584 },
-            { time: 0.107, value: 0.1584 },
-            { time: 0.158, value: 0.0001, curve: 'exponential' },
+            { time: 0.016, value: 0.031 },
+            { time: 0.053, value: 0.087 },
+            { time: 0.11, value: 0.067 },
+            { time: 0.17, value: 0.008 },
+            { time: 0.19, value: 0 }
+          ],
+          0,
+          sweep
+        ),
+        voice(
+          'glass',
+          [
+            { time: 0, value: octave },
+            { time: 0.12, value: notes.E5 }
+          ],
+          [
+            { time: 0, value: 0 },
+            { time: 0.058, value: 0.036 },
+            { time: 0.11, value: 0.017 },
             { time: 0.16, value: 0 }
           ],
-          offset: 0,
-          duration: 0.16
-        },
-        {
-          frequency: [{ time: 0, value: root / 2 }],
-          gain: foundation,
-          offset: 0.079,
-          duration: 0.035
-        },
-        {
-          frequency: [{ time: 0, value: octave }],
-          gain: [
-            { time: 0, value: 0 },
-            { time: 0.003, value: 0.018 },
-            { time: 0.01, value: 0.01296 },
-            { time: 0.043, value: 0.0001, curve: 'exponential' },
-            { time: 0.045, value: 0 }
-          ],
-          offset: 0.089,
-          duration: 0.045
-        }
+          0.023,
+          sweep
+        )
       ];
     }
-    case 'ribbon':
-      return [
-        {
-          frequency: [
-            { time: 0, value: root },
-            { time: 0.13, value: fifth, curve: 'exponential' }
-          ],
-          gain: [
-            { time: 0, value: 0 },
-            { time: 0.006, value: 0.12 },
-            { time: 0.065, value: 0.105 },
-            { time: 0.14, value: 0 }
-          ],
-          pan: [
-            { time: 0, value: -0.55 },
-            { time: 0.14, value: 0.55 }
-          ],
-          offset: 0,
-          duration: 0.14
-        },
-        {
-          frequency: [
-            { time: 0, value: octave },
-            { time: 0.13, value: fifth * 2, curve: 'exponential' }
-          ],
-          gain: [
-            { time: 0, value: 0 },
-            { time: 0.012, value: 0.025 },
-            { time: 0.14, value: 0 }
-          ],
-          pan: [
-            { time: 0, value: -0.35 },
-            { time: 0.14, value: 0.35 }
-          ],
-          offset: 0,
-          duration: 0.14
-        }
-      ];
     case 'fold':
       return [
-        {
-          frequency: [
-            { time: 0, value: fifth },
-            { time: 0.045, value: root, curve: 'exponential' },
-            { time: 0.105, value: third, curve: 'exponential' }
+        voice(
+          'felt',
+          [
+            { time: 0, value: third },
+            { time: 0.05, value: 314 },
+            { time: 0.072, value: 311 },
+            { time: 0.135, value: third }
           ],
-          gain: [
+          [
             { time: 0, value: 0 },
-            { time: 0.003, value: 0.15 },
-            { time: 0.045, value: 0.07 },
-            { time: 0.095, value: 0.12 },
-            { time: 0.145, value: 0 }
-          ],
-          offset: 0,
-          duration: 0.145
-        },
-        {
-          frequency: [{ time: 0, value: octave }],
-          gain: envelope(0.035, 0.055),
-          offset: 0.095,
-          duration: 0.055
-        }
+            { time: 0.009, value: 0.04 },
+            { time: 0.022, value: 0.082 },
+            { time: 0.069, value: 0.043 },
+            { time: 0.118, value: 0.067 },
+            { time: 0.149, value: 0.029 },
+            { time: 0.196, value: 0.001, curve: 'exponential' },
+            { time: 0.2, value: 0 }
+          ]
+        ),
+        strike('glass', octave, 0.045, 0.155, 0.071, 0.16)
       ];
     case 'scan':
-      return [root, third, fifth, octave].map((frequency, index) => ({
-        frequency: [
-          { time: 0, value: frequency * 0.97 },
-          { time: 0.018, value: frequency, curve: 'exponential' }
-        ],
-        gain: envelope(0.14 - index * 0.015, 0.06),
-        pan: [{ time: 0, value: -0.35 + index * 0.23 }],
-        offset: index * 0.024,
-        duration: 0.06
-      }));
+      return [root, third, fifth, octave].map((frequency, index) =>
+        strike(
+          'glass',
+          frequency,
+          0.081 - index * 0.006,
+          0.136,
+          index * 0.039,
+          -0.27 + index * 0.18
+        )
+      );
   }
 }

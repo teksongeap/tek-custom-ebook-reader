@@ -9,28 +9,26 @@
     soundVolume$
   } from '$lib/data/sound-design';
   import type { SoundCue } from '$lib/functions/sound-engine';
-  import {
-    pageSoundOptions,
-    normalizePageSoundStyle,
-    type PageSoundStyle
-  } from '$lib/functions/page-sounds';
+  import { pageSoundOptions, normalizePageSoundStyle } from '$lib/functions/page-sounds';
   import SettingsItemGroup from './settings-item-group.svelte';
 
-  const previews: { cue: SoundCue; label: string; description: string }[] = [
-    { cue: 'click', label: 'Buttons', description: 'A sharp electronic click' },
-    { cue: 'grab', label: 'Pick up', description: 'A light, precise click' },
-    { cue: 'compact', label: 'Compact note', description: 'A short, contained electronic tick' },
-    { cue: 'drop', label: 'Drop', description: 'A firm click settling into place' },
-    {
-      cue: 'collapse',
-      label: 'Collapse',
-      description: 'An electronic glide tightening into place'
-    },
-    { cue: 'open', label: 'Menus', description: 'Two notes unfolding' },
-    { cue: 'book', label: 'Open a book', description: 'A melodic welcome' },
-    { cue: 'page', label: 'Page movement', description: 'A short electronic glide' },
-    { cue: 'save', label: 'Save', description: 'A bright two-note confirmation' },
-    { cue: 'complete', label: 'Finish a book', description: 'A rising melodic phrase' }
+  const previews: { cue: SoundCue; label: string; description?: string }[] = [
+    { cue: 'click', label: 'Buttons', description: 'A soft, rounded tap' },
+    { cue: 'toggle', label: 'Switches', description: 'A tap with a higher accent' },
+    { cue: 'grab', label: 'Pick up', description: 'A light upward tick' },
+    { cue: 'drop', label: 'Drop', description: 'A low, cushioned tap' },
+    { cue: 'compact', label: 'Compact note', description: 'A short, muted tone' },
+    { cue: 'collapse', label: 'Collapse', description: 'A descending glide that fades away' },
+    { cue: 'open', label: 'Open menu', description: 'Two notes opening into a chime' },
+    { cue: 'close', label: 'Close menu', description: 'Two notes settling back down' },
+    { cue: 'navigate', label: 'Navigate', description: 'A quick rising pair' },
+    { cue: 'page', label: 'Page movement' },
+    { cue: 'save', label: 'Save', description: 'A rising chime' },
+    { cue: 'remove', label: 'Remove', description: 'Two low, falling notes' },
+    { cue: 'success', label: 'Success', description: 'A bright chord' },
+    { cue: 'error', label: 'Error', description: 'A low double pulse' },
+    { cue: 'book', label: 'Open a book', description: 'A warm chord that opens slowly' },
+    { cue: 'complete', label: 'Finish a book', description: 'A melody that resolves in a chord' }
   ];
 
   $: selectedPageSound = normalizePageSoundStyle($pageSoundStyle$);
@@ -38,19 +36,9 @@
     (option) => option.id === selectedPageSound
   )?.description;
 
-  function previewPage(style: PageSoundStyle) {
-    soundDesign.unlock();
-    soundDesign.play('page', style);
-  }
-
-  function preview(cue: SoundCue) {
-    soundDesign.unlock();
-    soundDesign.play(cue);
-  }
-
   function enableSound() {
     $soundEnabled$ = !$soundEnabled$;
-    if ($soundEnabled$) preview('toggle');
+    if ($soundEnabled$) soundDesign.preview('toggle');
   }
 </script>
 
@@ -81,7 +69,7 @@
       step="1"
       bind:value={$soundVolume$}
       disabled={!$soundEnabled$}
-      on:change={() => preview('click')}
+      on:change={() => soundDesign.preview('click')}
     />
   </div>
 </SettingsItemGroup>
@@ -111,12 +99,12 @@
             !$soundVolume$ ||
             (cue === 'page' && !$pageTurnSoundEnabled$)}
           aria-label={`Preview ${label.toLowerCase()} sound`}
-          on:click={() => preview(cue)}
+          on:click={() => soundDesign.preview(cue)}
         >
           <span class="sound-preview-icon" aria-hidden="true"><Fa icon={faPlay} /></span>
           <span class="sound-preview-copy">
             <span class="sound-preview-label">{label}</span>
-            <small>{cue === 'page' ? pageSoundDescription : description}</small>
+            <small>{description ?? pageSoundDescription}</small>
           </span>
         </button>
       {/each}
@@ -133,7 +121,7 @@
               class="page-sample-play sound-preview-icon"
               disabled={!$soundEnabled$ || !$soundVolume$ || !$pageTurnSoundEnabled$}
               aria-label={`Preview ${label} page sound`}
-              on:click={() => previewPage(id)}><Fa icon={faPlay} /></button
+              on:click={() => soundDesign.preview('page', id)}><Fa icon={faPlay} /></button
             >
             <label class="sound-preview-copy" for={`page-sound-${id}`}>
               <span class="sound-preview-label">{label}</span>
