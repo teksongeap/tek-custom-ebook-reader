@@ -24,12 +24,12 @@
   } from '$lib/data/store';
   import { prependValue } from '$lib/functions/file-loaders/epub/generate-epub-html';
   import { getReferencePoints } from '$lib/functions/range-util';
-  import {
-    findReaderTargetElement,
-    type ReaderTarget
-  } from '$lib/functions/reader-reference-layer/epub-reference';
+  import { findReaderTargetElement } from '$lib/functions/reader-reference-layer/epub-reference';
   import { highlightReaderTargetElementAfterPaint } from '$lib/functions/reader-reference-layer/highlight';
-  import { readerTargetNavigation$ } from '$lib/functions/reader-reference-layer/navigation';
+  import {
+    readerTargetNavigation$,
+    type ReaderTargetNavigation
+  } from '$lib/functions/reader-reference-layer/navigation';
   import {
     getReaderFontFamilyCssValue,
     waitForReaderFontLoad
@@ -872,7 +872,7 @@
     return true;
   }
 
-  async function jumpToReaderTarget(target: ReaderTarget, highlight = true) {
+  async function jumpToReaderTarget({ target, highlight = true }: ReaderTargetNavigation) {
     if (!contentEl) {
       return false;
     }
@@ -890,7 +890,7 @@
     scrollToTargetElement(targetElement);
 
     if (highlight) {
-      highlightReaderTargetElementAfterPaint(targetElement);
+      highlightReaderTargetElementAfterPaint(targetElement, highlight);
     }
 
     return true;
@@ -933,8 +933,8 @@
     void jumpToSectionTarget(chapterId);
   });
 
-  readerTargetNavigation$.pipe(takeUntil(destroy$)).subscribe(({ target, highlight = true }) => {
-    void jumpToReaderTarget(target, highlight);
+  readerTargetNavigation$.pipe(takeUntil(destroy$)).subscribe((navigation) => {
+    void jumpToReaderTarget(navigation);
   });
 </script>
 

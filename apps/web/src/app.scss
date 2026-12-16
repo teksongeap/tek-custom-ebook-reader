@@ -1368,7 +1368,15 @@
       background-color 140ms ease;
   }
 
-  .settings-tab-button:hover,
+  .settings-tab-button:disabled {
+    cursor: default;
+  }
+
+  .settings-tab-button:disabled:not(.settings-tab-button--active) {
+    opacity: 0.55;
+  }
+
+  .settings-tab-button:enabled:hover,
   .settings-tab-button:focus-visible,
   .settings-tab-button--active {
     color: var(--app-chrome-text);

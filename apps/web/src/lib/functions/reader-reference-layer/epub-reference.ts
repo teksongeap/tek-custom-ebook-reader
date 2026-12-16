@@ -400,6 +400,50 @@ function hasReferenceToken(element: Element | undefined, attribute: string, toke
     .some((value) => value.toLowerCase() === token);
 }
 
+const footnoteMarkerSelector = [
+  '[data-ttu-link-kind="footnote"]',
+  '[data-ttu-link-kind="backlink"]',
+  '[role="doc-noteref"]',
+  '[role="doc-backlink"]',
+  '[epub\\:type~="noteref"]',
+  '[epub\\:type~="backlink"]'
+].join(',');
+
+// An EPUB fragment can identify the marker itself or the whole note. Do not
+// guess between several references or tint a block containing the note text.
+export function findFootnoteMarker(target: HTMLElement) {
+  function isMarker(element: HTMLElement) {
+    if (!element.matches('a, sup, span, b, strong, small')) return false;
+    const label = element.textContent?.trim().normalize('NFKC');
+    if (!label || label.length > 16 || element.querySelector('p, li, div, aside')) return false;
+    return (
+      element.matches(footnoteMarkerSelector) ||
+      element.matches('sup') ||
+      bracketedNoteMarkerPattern.test(label) ||
+      parenthesizedNoteMarkerPattern.test(label) ||
+      bareNoteMarkerPattern.test(label.replace(/\.$/, '')) ||
+      /^[↩↵↑⤴]+$/u.test(label)
+    );
+  }
+
+  if (isMarker(target)) return target;
+  const link = target.closest<HTMLElement>('a, sup');
+  if (link && isMarker(link)) return link;
+
+  const marked = Array.from(target.querySelectorAll<HTMLElement>(footnoteMarkerSelector)).filter(
+    isMarker
+  );
+  if (marked.length) return marked.length === 1 ? marked[0] : undefined;
+
+  // Older books may have just a numbered link or an unlinked superscript.
+  const candidates = Array.from(target.querySelectorAll<HTMLElement>('a[href], sup')).filter(
+    (item) => isMarker(item) && !item.parentElement?.closest('a[href], sup')
+  );
+  if (candidates.length) return candidates.length === 1 ? candidates[0] : undefined;
+  const first = target.firstElementChild;
+  return first instanceof HTMLElement && isMarker(first) ? first : undefined;
+}
+
 function isLikelyNumberedNoteMarker(element: Element | undefined) {
   if (!element || isInsideNavigationElement(element)) {
     return false;

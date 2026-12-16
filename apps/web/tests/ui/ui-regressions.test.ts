@@ -19,6 +19,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 let server: ViteDevServer;
 let render: (props: Record<string, unknown>) => { html: string };
+let renderLibraryHeader: typeof render;
 let renderLoading: typeof render;
 let renderReaderLoading: typeof render;
 let renderFooter: typeof render;
@@ -48,6 +49,10 @@ before(async () => {
   });
   const module = await server.ssrLoadModule('/src/lib/components/book-card/book-card-list.svelte');
   render = (props) => module.default.render(props);
+  const libraryHeader = await server.ssrLoadModule(
+    '/src/lib/components/book-card/book-manager-header.svelte'
+  );
+  renderLibraryHeader = (props) => libraryHeader.default.render(props);
   const loading = await server.ssrLoadModule('/src/lib/components/loading-dialog.svelte');
   renderLoading = (props) => loading.default.render(props);
   const readerLoading = await server.ssrLoadModule(
@@ -122,6 +127,32 @@ test('book cards offer separate reading and metadata buttons without a delete ac
   assert.match(buttons[1], /aria-label="Details for A book to read"/);
   assert.doesNotMatch(html, /Delete book|Delete A book to read/);
   assert.ok(html.indexOf('</button>') < html.indexOf(buttons[1]));
+});
+
+test('library tabs stay on the originating view until selection mode ends', () => {
+  for (const showAll of [false, true]) {
+    for (const selectMode of [false, true]) {
+      const { html } = renderLibraryHeader({
+        hasBooks: true,
+        bookCount: 2,
+        selectMode,
+        showAll,
+        selectedCount: 0
+      });
+      const document = new JSDOM(html).window.document;
+      const tabs = [...document.querySelectorAll<HTMLButtonElement>('.library-view-switch button')];
+      assert.equal(tabs.length, 2);
+      assert.deepEqual(
+        tabs.map((tab) => tab.disabled),
+        [selectMode, selectMode]
+      );
+      assert.deepEqual(
+        tabs.map((tab) => tab.getAttribute('aria-pressed')),
+        [String(!showAll), String(showAll)]
+      );
+      assert.ok(tabs[Number(showAll)].classList.contains('settings-tab-button--active'));
+    }
+  }
 });
 
 test('selection mode exposes both selected and unselected toggle states', () => {

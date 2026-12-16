@@ -409,7 +409,7 @@
     const previewHtml = getFootnotePreviewHtml(target);
 
     if (!previewHtml) {
-      readerTargetNavigation$.next({ target });
+      readerTargetNavigation$.next({ target, highlight: 'footnote' });
       return;
     }
 
@@ -424,7 +424,7 @@
 
   function jumpToFootnotePreviewTarget() {
     if (footnotePreviewTarget) {
-      readerTargetNavigation$.next({ target: footnotePreviewTarget });
+      readerTargetNavigation$.next({ target: footnotePreviewTarget, highlight: 'footnote' });
     }
 
     closeFootnotePreview();
@@ -642,7 +642,7 @@
       return;
     }
 
-    readerTargetNavigation$.next({ target: reference.target, highlight: true });
+    readerTargetNavigation$.next({ target: reference.target, highlight: 'footnote' });
     closeFootnotePreview();
   }
 

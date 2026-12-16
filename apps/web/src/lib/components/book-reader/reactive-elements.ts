@@ -93,7 +93,7 @@ function anchorTagListener(document: Document) {
 
           readerTargetNavigation$.next({
             target: reference.target,
-            highlight: true
+            highlight: reference.kind === 'backlink' ? 'footnote' : true
           });
           return;
         }

@@ -354,6 +354,7 @@
             <button
               type="button"
               class="settings-tab-button"
+              disabled={selectMode}
               class:settings-tab-button--active={!showAll}
               aria-pressed={!showAll}
               on:click={() => (showAll = false)}>Your shelves</button
@@ -361,6 +362,7 @@
             <button
               type="button"
               class="settings-tab-button"
+              disabled={selectMode}
               class:settings-tab-button--active={showAll}
               aria-pressed={showAll}
               on:click={() => (showAll = true)}

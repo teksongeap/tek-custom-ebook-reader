@@ -102,6 +102,43 @@
     animation: book-content-reference-target-active 2.4s ease-out both;
   }
 
+  :global(.book-content__footnote-arrival) {
+    animation: book-content-footnote-arrival 2.4s ease-out both;
+  }
+
+  // Use the arrival underline only when there is no distinct marker to tint.
+  :global(.book-content__footnote-arrival:not(.book-content__footnote-marker)) {
+    text-decoration-line: underline;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.16em;
+  }
+
+  &.book-content--writing-vertical-rl :global(.book-content__footnote-arrival) {
+    text-underline-position: under left;
+  }
+
+  // The link can wrap the marker or sit inside a superscript.
+  :global(.book-content__footnote-marker),
+  :global(.book-content__footnote-marker a[href]),
+  :global(a[href]:has(.book-content__footnote-marker)) {
+    text-decoration-line: none !important;
+  }
+
+  :global(.book-content__footnote-marker),
+  :global(a[href].book-content__footnote-marker) {
+    --footnote-tint: color-mix(
+      in srgb,
+      var(--book-content-reference-highlight-color) 32%,
+      var(--reader-page-bg)
+    );
+    // Some themes use translucent link text. Keep small numbers legible over the tint.
+    color: var(--reader-page-text) !important;
+    color: rgb(from var(--reader-page-text) r g b / 1) !important;
+    border-radius: 0.16em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
   :global([data-ttu-spoiler-img]) {
     :global(.spoiler-label) {
       display: none;
@@ -187,6 +224,19 @@
         text-wrap: pretty !important;
       }
     }
+  }
+}
+
+@keyframes -global-book-content-footnote-arrival {
+  0%,
+  65% {
+    text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+    background-color: var(--footnote-tint, transparent);
+  }
+
+  100% {
+    text-decoration-color: transparent;
+    background-color: transparent;
   }
 }
 

@@ -4,7 +4,11 @@
  * All rights reserved.
  */
 
+import { findFootnoteMarker } from './epub-reference.ts';
+
 const activeReferenceTargetClass = 'book-content__reference-target-active';
+const footnoteArrivalClass = 'book-content__footnote-arrival';
+const footnoteMarkerClass = 'book-content__footnote-marker';
 const activeReferenceRootClass = 'book-content--reference-target-active';
 export const referenceTargetHoverFocusEvent = 'ttu-reference-target-hover-focus';
 export const referenceTargetHighlightDuration = 2400;
@@ -31,65 +35,49 @@ const referenceTargetBlockSelector = [
   '.para',
   '.reader-paragraph'
 ].join(',');
-const activeReferenceTargetTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
-const activeReferenceRootTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+const clearArrivals = new WeakMap<HTMLElement, () => void>();
 
 export function highlightReaderTargetElement(
   element: Element | undefined | null,
+  highlight: true | 'footnote' = true,
   duration = referenceTargetHighlightDuration
 ) {
-  const targetElement = getReferenceHighlightElement(element);
+  if (!(element instanceof HTMLElement)) return;
+  const block = getReferenceHighlightElement(element);
+  const marker = highlight === 'footnote' ? findFootnoteMarker(element) : undefined;
+  const target = marker ?? block ?? (highlight === 'footnote' ? element : undefined);
+  if (!target) return;
 
-  if (!targetElement) {
-    return;
-  }
-
-  const contentElement = targetElement.closest<HTMLElement>('.book-content');
-  const activeTimer = activeReferenceTargetTimers.get(targetElement);
-
-  if (activeTimer) {
-    clearTimeout(activeTimer);
-  }
-
-  if (contentElement) {
-    const activeRootTimer = activeReferenceRootTimers.get(contentElement);
-
-    if (activeRootTimer) {
-      clearTimeout(activeRootTimer);
-    }
-
-    contentElement.classList.add(activeReferenceRootClass);
-  }
-
-  targetElement.classList.remove(activeReferenceTargetClass);
+  const content = target.closest<HTMLElement>('.book-content');
+  const root = content ?? target;
+  // A quick return should clear the previous marker immediately.
+  clearArrivals.get(root)?.();
+  const arrivalClass = highlight === 'footnote' ? footnoteArrivalClass : activeReferenceTargetClass;
+  content?.classList.add(activeReferenceRootClass);
   // Restart the CSS animation when the same target is selected repeatedly.
-  void targetElement.offsetWidth;
-  targetElement.classList.add(activeReferenceTargetClass);
-  requestReaderTargetHoverFocus(targetElement, duration);
+  void target.offsetWidth;
+  target.classList.add(arrivalClass);
+  marker?.classList.add(footnoteMarkerClass);
+  requestReaderTargetHoverFocus(block ?? target, duration);
 
-  const timer = setTimeout(() => {
-    targetElement.classList.remove(activeReferenceTargetClass);
-    activeReferenceTargetTimers.delete(targetElement);
-  }, duration);
-
-  activeReferenceTargetTimers.set(targetElement, timer);
-
-  if (contentElement) {
-    const rootTimer = setTimeout(() => {
-      contentElement.classList.remove(activeReferenceRootClass);
-      activeReferenceRootTimers.delete(contentElement);
-    }, duration);
-
-    activeReferenceRootTimers.set(contentElement, rootTimer);
-  }
+  const clear = () => {
+    clearTimeout(timer);
+    target.classList.remove(arrivalClass);
+    marker?.classList.remove(footnoteMarkerClass);
+    content?.classList.remove(activeReferenceRootClass);
+    clearArrivals.delete(root);
+  };
+  const timer = setTimeout(clear, duration);
+  clearArrivals.set(root, clear);
 }
 
 export function highlightReaderTargetElementAfterPaint(
   element: Element | undefined | null,
+  highlight: true | 'footnote' = true,
   duration = referenceTargetHighlightDuration
 ) {
   if (typeof requestAnimationFrame !== 'function') {
-    highlightReaderTargetElement(element, duration);
+    highlightReaderTargetElement(element, highlight, duration);
     return;
   }
 
@@ -99,7 +87,7 @@ export function highlightReaderTargetElementAfterPaint(
         return;
       }
 
-      highlightReaderTargetElement(element, duration);
+      highlightReaderTargetElement(element, highlight, duration);
     });
   });
 }

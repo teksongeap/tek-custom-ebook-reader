@@ -9,7 +9,7 @@ import type { ReaderTarget } from './epub-reference';
 
 export interface ReaderTargetNavigation {
   target: ReaderTarget;
-  highlight?: boolean;
+  highlight?: boolean | 'footnote';
 }
 
 export const readerTargetNavigation$ = new Subject<ReaderTargetNavigation>();

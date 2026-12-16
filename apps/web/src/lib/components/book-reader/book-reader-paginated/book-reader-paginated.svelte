@@ -33,7 +33,10 @@
     type ReaderTarget
   } from '$lib/functions/reader-reference-layer/epub-reference';
   import { highlightReaderTargetElementAfterPaint } from '$lib/functions/reader-reference-layer/highlight';
-  import { readerTargetNavigation$ } from '$lib/functions/reader-reference-layer/navigation';
+  import {
+    readerTargetNavigation$,
+    type ReaderTargetNavigation
+  } from '$lib/functions/reader-reference-layer/navigation';
   import { iffBrowser } from '$lib/functions/rxjs/iff-browser';
   import {
     getReaderFontFamilyCssValue,
@@ -921,7 +924,10 @@
     return !!(await jumpToSectionStart(nextSectionIndex, isUser));
   }
 
-  async function jumpToReaderTarget(target: ReaderTarget, isUser = true, highlight = true) {
+  async function jumpToReaderTarget(
+    { target, highlight = true }: ReaderTargetNavigation,
+    isUser = true
+  ) {
     const nextSectionIndex = sections.findIndex((section) =>
       sectionContainsReaderTarget(section, target)
     );
@@ -960,7 +966,7 @@
     updatedCalculator.updateParagraphPos();
 
     if (highlight) {
-      highlightReaderTargetElementAfterPaint(targetElement);
+      highlightReaderTargetElementAfterPaint(targetElement, highlight);
     }
 
     return true;
@@ -1436,8 +1442,8 @@
     void jumpToSectionTarget(chapterId, true);
   });
 
-  readerTargetNavigation$.pipe(takeUntil(destroy$)).subscribe(({ target, highlight = true }) => {
-    void jumpToReaderTarget(target, true, highlight);
+  readerTargetNavigation$.pipe(takeUntil(destroy$)).subscribe((navigation) => {
+    void jumpToReaderTarget(navigation);
   });
 </script>
 
