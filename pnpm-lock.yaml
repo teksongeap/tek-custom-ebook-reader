@@ -141,13 +141,13 @@ importers:
     devDependencies:
       '@sveltejs/adapter-static':
         specifier: 3.0.11
-        version: 3.0.11(@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))
+        version: 3.0.11(@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))
       '@sveltejs/kit':
         specifier: 2.70.4
-        version: 2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+        version: 2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
       '@sveltejs/vite-plugin-svelte':
         specifier: 3.1.2
-        version: 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+        version: 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
       '@tailwindcss/aspect-ratio':
         specifier: 0.4.2
         version: 0.4.2(tailwindcss@3.4.19)
@@ -185,8 +185,8 @@ importers:
         specifier: 8.5.35
         version: 8.5.35
       sass:
-        specifier: 1.99.0
-        version: 1.99.0
+        specifier: 1.109.0
+        version: 1.109.0
       svelte:
         specifier: 4.2.20
         version: 4.2.20
@@ -195,7 +195,7 @@ importers:
         version: 4.4.8(picomatch@4.0.4)(svelte@4.2.20)(typescript@5.9.3)
       svelte-preprocess:
         specifier: 6.0.6
-        version: 6.0.6(@babel/core@7.26.9)(postcss-load-config@4.0.2(postcss@8.5.35))(postcss@8.5.35)(sass@1.99.0)(svelte@4.2.20)(typescript@5.9.3)
+        version: 6.0.6(@babel/core@7.26.9)(postcss-load-config@4.0.2(postcss@8.5.35))(postcss@8.5.35)(sass@1.109.0)(svelte@4.2.20)(typescript@5.9.3)
       tailwindcss:
         specifier: 3.4.19
         version: 3.4.19
@@ -207,7 +207,7 @@ importers:
         version: 5.9.3
       vite:
         specifier: 5.4.21
-        version: 5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)
+        version: 5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)
 
 packages:
 
@@ -1335,11 +1335,6 @@ packages:
     resolution: {integrity: sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==}
     engines: {node: '>=8'}
 
-  browserslist@4.28.2:
-    resolution: {integrity: sha512-48xSriZYYg+8qXna9kwqjIVzuQxi+KYWp2+5nCYnYKPTr0LvD89Jqk2Or5ogxz0NUMfIjhh2lIUX/LyX9B4oIg==}
-    engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
-    hasBin: true
-
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -1391,6 +1386,10 @@ packages:
   chokidar@4.0.1:
     resolution: {integrity: sha512-n8enUVCED/KVRQlab1hr3MVpcVMvxtZjmEa956u+4YijlmQED223XMSYj2tLuKvr4jcCTzNNMpQDUer72MMmzA==}
     engines: {node: '>= 14.16.0'}
+
+  chokidar@5.0.0:
+    resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
+    engines: {node: '>= 20.19.0'}
 
   cli-cursor@5.0.0:
     resolution: {integrity: sha512-aCj4O5wKyszjMmDT4tZj93kxyydN/K5zPWSCe6/0AV/AA1pqe5ZBIw0a2ZfPQV7lL5/yb5HsUreJ6UFAF1tEQw==}
@@ -1569,9 +1568,6 @@ packages:
 
   eastasianwidth@0.2.0:
     resolution: {integrity: sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==}
-
-  electron-to-chromium@1.5.335:
-    resolution: {integrity: sha512-q9n5T4BR4Xwa2cwbrwcsDJtHD/enpQ5S1xF1IAtdqf5AAgqDFmR/aakqH3ChFdqd/QXJhS3rnnXFtexU7rax6Q==}
 
   electron-to-chromium@1.5.513:
     resolution: {integrity: sha512-JVZ/CPo464h3W7kSoNzxEa4ddkBcHN+7g7Fb0TggXL/pWBDrAVqs01AH3eYrvUIsRxARl05Y2C42QYVVqFgYvA==}
@@ -2423,9 +2419,6 @@ packages:
   node-addon-api@7.1.1:
     resolution: {integrity: sha512-5m3bsyrjFWE1xf7nz7YXdN4udnVtXK6/Yfgn5qnahL6bCkf2yKt4k3nuTKAtT4r3IG8JNR2ncsIMdZuAzJjHQQ==}
 
-  node-releases@2.0.37:
-    resolution: {integrity: sha512-1h5gKZCF+pO/o3Iqt5Jp7wc9rH3eJJ0+nh/CIoiRwjRxde/hAHyLPXYN4V3CqKAbiZPSeJFSWHmJsbkicta0Eg==}
-
   node-releases@2.0.70:
     resolution: {integrity: sha512-y/7KPRPlbPTIQqq+nXYiP3FPcnKP/9jGrMDENgjy72T2S6XhtnSjry0wbQhi7h/CR5BuR5Q4gN7zURnq9BEWIA==}
     engines: {node: '>=18'}
@@ -2726,6 +2719,10 @@ packages:
     resolution: {integrity: sha512-GkMg9uOTpIWWKbSsgwb5fA4EavTR+SG/PMPoAY8hkhHfEEY0/vqljY+XHqtDf2cr2IJtoNRDbrrEpZUiZCkYRw==}
     engines: {node: '>= 14.16.0'}
 
+  readdirp@5.1.1:
+    resolution: {integrity: sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA==}
+    engines: {node: '>= 20.19.0'}
+
   regexp.prototype.flags@1.5.0:
     resolution: {integrity: sha512-0SutC3pNudRKgquxGoRGIz946MZVHqbNfPjBdxeOhBrdgDKlRoXmYLQN9xRbrR09ZXWeGAdPuif7egofn6v5LA==}
     engines: {node: '>= 0.4'}
@@ -2794,9 +2791,9 @@ packages:
   safe-regex-test@1.0.0:
     resolution: {integrity: sha512-JBUUzyOgEwXQY1NuPtvcj/qcBDbDmEvWufhlnXZIm75DEHp+afM1r1ujJpJsV/gSM4t59tpDyPi1sd6ZaPFfsA==}
 
-  sass@1.99.0:
-    resolution: {integrity: sha512-kgW13M54DUB7IsIRM5LvJkNlpH+WhMpooUcaWGFARkF1Tc82v9mIWkCbCYf+MBvpIUBSeSOTilpZjEPr2VYE6Q==}
-    engines: {node: '>=14.0.0'}
+  sass@1.109.0:
+    resolution: {integrity: sha512-tjCm9Z8mutJQqosjpjrupwdUNo47XyH7l4oqvURS/Gyz1WlBeEV+Jo0ZOyhlIZrmFi+2Zz196Sa/bkX8l1lPRw==}
+    engines: {node: '>=20.19.0'}
     hasBin: true
 
   saxes@6.0.0:
@@ -3173,12 +3170,6 @@ packages:
   unrs-resolver@1.13.0:
     resolution: {integrity: sha512-mcPQo9Vm6kXd84d/WqMiYBi2CcA57QHBX/ev5PoUEb8b2oQzUvJ6xYsfseQblnCncgnVmCZGWiFwK7KkS5JZJA==}
 
-  update-browserslist-db@1.2.3:
-    resolution: {integrity: sha512-Js0m9cx+qOgDxo0eMiFGEueWztz+d4+M3rGlmKPT+T4IS/jP4ylw3Nwpu6cpTTP8R1MAC1kF4VbdLt3ARf209w==}
-    hasBin: true
-    peerDependencies:
-      browserslist: '>= 4.21.0'
-
   update-browserslist-db@1.4.0:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
@@ -3401,7 +3392,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.26.8
       '@babel/helper-validator-option': 7.25.9
-      browserslist: 4.28.2
+      browserslist: 4.29.6
       lru-cache: 5.1.1
       semver: 6.3.1
     optional: true
@@ -3967,15 +3958,15 @@ snapshots:
     dependencies:
       acorn: 8.19.2
 
-  '@sveltejs/adapter-static@3.0.11(@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))':
+  '@sveltejs/adapter-static@3.0.11(@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))':
     dependencies:
-      '@sveltejs/kit': 2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+      '@sveltejs/kit': 2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
 
-  '@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))':
+  '@sveltejs/kit@2.70.4(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(typescript@5.9.3)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))':
     dependencies:
       '@standard-schema/spec': 1.0.0
       '@sveltejs/acorn-typescript': 1.0.13(acorn@8.19.2)
-      '@sveltejs/vite-plugin-svelte': 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+      '@sveltejs/vite-plugin-svelte': 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
       '@types/cookie': 0.6.0
       acorn: 8.19.2
       cookie: 0.6.0
@@ -3987,30 +3978,30 @@ snapshots:
       set-cookie-parser: 3.0.1
       sirv: 3.0.0
       svelte: 4.2.20
-      vite: 5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)
+      vite: 5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)
     optionalDependencies:
       typescript: 5.9.3
 
-  '@sveltejs/vite-plugin-svelte-inspector@2.1.0(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))':
+  '@sveltejs/vite-plugin-svelte-inspector@2.1.0(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))':
     dependencies:
-      '@sveltejs/vite-plugin-svelte': 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+      '@sveltejs/vite-plugin-svelte': 3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
       debug: 4.4.3
       svelte: 4.2.20
-      vite: 5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)
+      vite: 5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))':
+  '@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))':
     dependencies:
-      '@sveltejs/vite-plugin-svelte-inspector': 2.1.0(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)))(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+      '@sveltejs/vite-plugin-svelte-inspector': 2.1.0(@sveltejs/vite-plugin-svelte@3.1.2(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)))(svelte@4.2.20)(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
       debug: 4.3.7
       deepmerge: 4.3.1
       kleur: 4.1.5
       magic-string: 0.30.12
       svelte: 4.2.20
       svelte-hmr: 0.16.0(svelte@4.2.20)
-      vite: 5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)
-      vitefu: 0.2.5(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0))
+      vite: 5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)
+      vitefu: 0.2.5(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -4427,15 +4418,6 @@ snapshots:
     dependencies:
       fill-range: 7.1.1
 
-  browserslist@4.28.2:
-    dependencies:
-      baseline-browser-mapping: 2.11.44
-      caniuse-lite: 1.0.30001833
-      electron-to-chromium: 1.5.335
-      node-releases: 2.0.37
-      update-browserslist-db: 1.2.3(browserslist@4.28.2)
-    optional: true
-
   browserslist@4.29.6:
     dependencies:
       baseline-browser-mapping: 2.11.44
@@ -4499,6 +4481,10 @@ snapshots:
   chokidar@4.0.1:
     dependencies:
       readdirp: 4.0.1
+
+  chokidar@5.0.0:
+    dependencies:
+      readdirp: 5.1.1
 
   cli-cursor@5.0.0:
     dependencies:
@@ -4662,9 +4648,6 @@ snapshots:
     optional: true
 
   eastasianwidth@0.2.0: {}
-
-  electron-to-chromium@1.5.335:
-    optional: true
 
   electron-to-chromium@1.5.513: {}
 
@@ -5619,9 +5602,6 @@ snapshots:
   node-addon-api@7.1.1:
     optional: true
 
-  node-releases@2.0.37:
-    optional: true
-
   node-releases@2.0.70: {}
 
   normalize-path@3.0.0: {}
@@ -5852,6 +5832,8 @@ snapshots:
 
   readdirp@4.0.1: {}
 
+  readdirp@5.1.1: {}
+
   regexp.prototype.flags@1.5.0:
     dependencies:
       call-bind: 1.0.2
@@ -5947,9 +5929,9 @@ snapshots:
       is-regex: 1.1.4
     optional: true
 
-  sass@1.99.0:
+  sass@1.109.0:
     dependencies:
-      chokidar: 4.0.1
+      chokidar: 5.0.0
       immutable: 5.1.5
       source-map-js: 1.2.4
     optionalDependencies:
@@ -6167,14 +6149,14 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  svelte-preprocess@6.0.6(@babel/core@7.26.9)(postcss-load-config@4.0.2(postcss@8.5.35))(postcss@8.5.35)(sass@1.99.0)(svelte@4.2.20)(typescript@5.9.3):
+  svelte-preprocess@6.0.6(@babel/core@7.26.9)(postcss-load-config@4.0.2(postcss@8.5.35))(postcss@8.5.35)(sass@1.109.0)(svelte@4.2.20)(typescript@5.9.3):
     dependencies:
       svelte: 4.2.20
     optionalDependencies:
       '@babel/core': 7.26.9
       postcss: 8.5.35
       postcss-load-config: 4.0.2(postcss@8.5.35)
-      sass: 1.99.0
+      sass: 1.109.0
       typescript: 5.9.3
 
   svelte@4.2.20:
@@ -6403,13 +6385,6 @@ snapshots:
       '@unrs/resolver-binding-win32-ia32-msvc': 1.13.0
       '@unrs/resolver-binding-win32-x64-msvc': 1.13.0
 
-  update-browserslist-db@1.2.3(browserslist@4.28.2):
-    dependencies:
-      browserslist: 4.28.2
-      escalade: 3.2.0
-      picocolors: 1.1.1
-    optional: true
-
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
       browserslist: 4.29.6
@@ -6422,7 +6397,7 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0):
+  vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0):
     dependencies:
       esbuild: 0.21.5
       postcss: 8.5.35
@@ -6430,12 +6405,12 @@ snapshots:
     optionalDependencies:
       '@types/node': 24.12.2
       fsevents: 2.3.3
-      sass: 1.99.0
+      sass: 1.109.0
       terser: 5.39.0
 
-  vitefu@0.2.5(vite@5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)):
+  vitefu@0.2.5(vite@5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)):
     optionalDependencies:
-      vite: 5.4.21(@types/node@24.12.2)(sass@1.99.0)(terser@5.39.0)
+      vite: 5.4.21(@types/node@24.12.2)(sass@1.109.0)(terser@5.39.0)
 
   w3c-xmlserializer@6.0.0:
     dependencies:
