@@ -13,7 +13,7 @@
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "3.0.11",
-    "@sveltejs/kit": "2.59.1",
+    "@sveltejs/kit": "2.70.4",
     "@sveltejs/vite-plugin-svelte": "3.1.2",
     "@tailwindcss/aspect-ratio": "0.4.2",
     "@tailwindcss/forms": "0.5.11",
@@ -23,9 +23,9 @@
     "@types/ua-parser-js": "0.7.39",
     "@types/webappsec-credential-management": "0.6.9",
     "@types/wicg-file-system-access": "2023.10.7",
-    "autoprefixer": "10.5.0",
+    "autoprefixer": "10.7.1",
     "happy-dom": "21.0.4",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "postcss": "8.5.35",
     "sass": "1.99.0",
     "svelte": "4.2.20",
@@ -43,18 +43,18 @@
     "@popperjs/core": "2.11.8",
     "@zip.js/zip.js": "2.4.26",
     "balanced-match": "3.0.1",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "fake-indexeddb": "6.2.9",
     "fast-xml-parser": "5.12.1",
     "franc": "6.2.0",
     "idb": "8.0.4",
-    "marked": "18.3.0",
+    "marked": "18.4.2",
     "p-limit": "7.3.3",
     "path-browserify": "1.0.1",
     "rxjs": "7.8.2",
     "svelte-fa": "4.0.4",
     "svelte-gestures": "5.0.7",
     "svelte-meta-tags": "3.1.4",
-    "ua-parser-js": "2.0.10"
+    "ua-parser-js": "2.0.11"
   }
 }
