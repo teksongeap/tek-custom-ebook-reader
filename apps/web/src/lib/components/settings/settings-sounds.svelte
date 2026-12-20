@@ -15,9 +15,20 @@
   const previews: { cue: SoundCue; label: string; description?: string }[] = [
     { cue: 'click', label: 'Buttons', description: 'A soft, rounded tap' },
     { cue: 'toggle', label: 'Switches', description: 'A tap with a higher accent' },
+    {
+      cue: 'trackerStart',
+      label: 'Start tracking',
+      description: 'A stopwatch click with a bright rising tick'
+    },
+    {
+      cue: 'trackerPause',
+      label: 'Pause tracking',
+      description: 'A stopwatch click with a soft, lower landing'
+    },
     { cue: 'grab', label: 'Pick up', description: 'A light upward tick' },
     { cue: 'drop', label: 'Drop', description: 'A low, cushioned tap' },
     { cue: 'compact', label: 'Compact note', description: 'A short, muted tone' },
+    { cue: 'expand', label: 'Expand', description: 'A rising glide as a shelf opens' },
     { cue: 'collapse', label: 'Collapse', description: 'A descending glide that fades away' },
     { cue: 'open', label: 'Open menu', description: 'Two notes opening into a chime' },
     { cue: 'close', label: 'Close menu', description: 'Two notes settling back down' },

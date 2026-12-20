@@ -39,8 +39,6 @@
     faCloudBolt,
     faFlag,
     faHourglassHalf,
-    faPause,
-    faPlay,
     faRotate,
     type IconDefinition
   } from '@fortawesome/free-solid-svg-icons';
@@ -114,6 +112,7 @@
     enableFontVPAL$,
     verticalTextOrientation$,
     showCharacterCounter$,
+    preferCharacterRatio$,
     readerControlsHidden$
   } from '$lib/data/store';
   import BookCompletionConfetti from '$lib/components/book-reader/book-completion-confetti/book-completion-confetti.svelte';
@@ -135,6 +134,7 @@
     isTrackerMenuOpen$,
     isTrackerPaused$
   } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
+  import TrackerControls from '$lib/components/book-reader/book-reading-tracker/tracker-controls.svelte';
   import BookReadingTracker from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker.svelte';
   import {
     flattenBookTocEntries,
@@ -193,7 +193,6 @@
   import { reduceToEmptyString } from '$lib/functions/rxjs/reduce-to-empty-string';
   import { takeWhenBrowser } from '$lib/functions/rxjs/take-when-browser';
   import { tapDom } from '$lib/functions/rxjs/tap-dom';
-  import { multiClickHandler } from '$lib/functions/multi-click-handler';
   import {
     executeReplicate$,
     type ReplicationContext
@@ -256,7 +255,9 @@
         ? 'search'
         : $tocIsOpen$ && $sectionData$
           ? 'contents'
-          : undefined
+          : $isTrackerMenuOpen$
+            ? 'tracker'
+            : undefined
   );
   let bookSearchQuery = '';
   let bookSearchQueryBookId = '';
@@ -285,6 +286,8 @@
   let blockDataUpdates = false;
   let trackerElm: BookReadingTracker;
   let showTrackerIcon = false;
+  let sessionSeconds = 0;
+  let trackerManuallyControlled = false;
   let wasTrackerPaused = true;
   let frozenPosition = -1;
   let skipFirstFreezeChange = false;
@@ -624,8 +627,10 @@
     debounceTime($trackerAutostartTime$ * 1000),
     take(1),
     tap(() => {
+      if (trackerManuallyControlled || $isTrackerMenuOpen$) return;
       wasTrackerPaused = false;
       isTrackerPaused$.next(wasTrackerPaused);
+      soundDesign.play('trackerStart');
     }),
     reduceToEmptyString()
   );
@@ -738,6 +743,7 @@
     }
 
     readerImageGalleryPictures$.next([]);
+    isTrackerMenuOpen$.next(false);
 
     if (dismissDialogs) {
       dialogManager.dialogs$.next([]);
@@ -763,24 +769,30 @@
     return event;
   }
 
-  function trackerSingleClickHandler() {
-    if (!statisticsEnabled$) {
-      return;
-    }
-
+  function openTracker() {
+    if (!$statisticsEnabled$ || $isTrackerMenuOpen$) return;
     wasTrackerPaused = $isTrackerPaused$;
     isTrackerPaused$.next(true);
     isTrackerMenuOpen$.next(true);
   }
 
-  function trackerDblClickHandler() {
-    if (!statisticsEnabled$) {
-      return;
-    }
-
-    dialogManager.dialogs$.next([]);
+  function toggleTracker() {
+    if (!$statisticsEnabled$ || !showTrackerIcon || $isTrackerMenuOpen$) return;
+    trackerManuallyControlled = true;
     wasTrackerPaused = !$isTrackerPaused$;
     isTrackerPaused$.next(wasTrackerPaused);
+    soundDesign.play(wasTrackerPaused ? 'trackerPause' : 'trackerStart');
+  }
+
+  function closeTracker({ detail }: CustomEvent<'resume' | 'pause' | undefined>) {
+    if (detail) {
+      trackerManuallyControlled = true;
+      wasTrackerPaused = detail === 'pause';
+      soundDesign.play(wasTrackerPaused ? 'trackerPause' : 'trackerStart');
+    }
+    isTrackerMenuOpen$.next(false);
+    isTrackerPaused$.next(wasTrackerPaused);
+    bookCompleted = false;
   }
 
   async function handleJump() {
@@ -1282,6 +1294,8 @@
       ev.shiftKey ||
       ev.metaKey ||
       ev.repeat ||
+      // Let Space activate the focused button instead of toggling auto-scroll.
+      (ev.key === ' ' && ev.target instanceof HTMLButtonElement) ||
       isEditableEventTarget(ev.target)
     ) {
       return;
@@ -1298,7 +1312,7 @@
       $verticalMode$,
       changeChapter,
       handleSetCustomReadingPoint,
-      trackerDblClickHandler,
+      toggleTracker,
       freezeTrackerPosition
     );
 
@@ -2158,7 +2172,7 @@
     merge(fromEvent(document, PAGE_CHANGE), timerAmount ? timer(timerAmount) : NEVER)
       .pipe(debounceTime(200), take(1), takeUntil(routeDestroy$))
       .subscribe(() => {
-        wasTrackerPaused = false;
+        if (wasTrackerPaused || $isTrackerMenuOpen$) return;
         $isTrackerPaused$ = false;
       });
   }
@@ -2312,6 +2326,7 @@
       {autoScroller}
       {blockDataUpdates}
       bind:wasTrackerPaused
+      bind:sessionSeconds
       bind:this={trackerElm}
       on:freezeCurrentLocation={freezeTrackerPosition}
       on:statisticsSaved={() => {
@@ -2320,15 +2335,7 @@
         }
       }}
       on:trackerAvailable={() => (showTrackerIcon = true)}
-      on:trackerMenuClosed={() => {
-        if (!wasTrackerPaused) {
-          isTrackerPaused$.next(false);
-        }
-
-        isTrackerMenuOpen$.next(false);
-
-        bookCompleted = false;
-      }}
+      on:trackerMenuClosed={closeTracker}
     />
   {/if}
   <StyleSheetRenderer styleSheet={$bookData$.styleSheet} />
@@ -2539,24 +2546,23 @@
   {bookCharCount}
   sectionData={$sectionData$ ?? []}
   showCharacterCounter={$showCharacterCounter$}
+  bind:showRatio={$preferCharacterRatio$}
   expanded={showFooter}
   chromeStyle={readerChromeStyle}
   on:toggle={() => (showFooter = !showFooter)}
 >
-  <svelte:fragment slot="actions">
-    {#if showTrackerIcon}
-      <button
-        type="button"
-        title="Click to open Tracker Menu or Double Click to toggle Tracker"
-        aria-label="Open or toggle reading tracker"
-        class="reader-footer-pill"
-        class:reader-footer-pill--active={$isTrackerPaused$}
-        class:animate-pulse={frozenPosition > -1}
-        use:multiClickHandler={[trackerSingleClickHandler, trackerDblClickHandler]}
-      >
-        <Fa icon={$isTrackerPaused$ ? faPlay : faPause} />
-      </button>
+  <svelte:fragment slot="tracker">
+    {#if showTrackerIcon && $statisticsEnabled$}
+      <TrackerControls
+        paused={$isTrackerPaused$}
+        frozen={frozenPosition > -1}
+        seconds={sessionSeconds}
+        on:toggle={toggleTracker}
+        on:details={openTracker}
+      />
     {/if}
+  </svelte:fragment>
+  <svelte:fragment slot="actions">
     {#if dataToReplicate.length}
       <button
         type="button"

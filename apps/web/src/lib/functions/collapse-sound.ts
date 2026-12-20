@@ -4,11 +4,11 @@
  * All rights reserved.
  */
 
-import { notes, voice, type SoundVoice } from './sound-voice.ts';
+import { notes, voice, type SoundPoint, type SoundVoice } from './sound-voice.ts';
 
 /** The upper note fades first as the shelf contracts. */
-export function getCollapseSoundVoices(duration = 0.19): SoundVoice[] {
-  return [
+export function getShelfSoundVoices(cue: 'collapse' | 'expand', duration = 0.19): SoundVoice[] {
+  const score = [
     voice(
       'felt',
       [
@@ -32,10 +32,23 @@ export function getCollapseSoundVoices(duration = 0.19): SoundVoice[] {
       { time: duration * 0.75, value: 0 }
     ])
   ];
+  if (cue === 'collapse') return score;
+
+  // Mirror the linear envelopes, including the held pitch and the shorter glass note.
+  return score.map(({ timbre, frequency, gain, duration: length }) => {
+    const mirror = (points: SoundPoint[]) =>
+      points
+        .slice()
+        .reverse()
+        .map(({ time, value }) => ({ time: length - time, value }));
+    const pitch = mirror(frequency);
+    if (pitch[0].time > 0) pitch.unshift({ time: 0, value: pitch[0].value });
+    return voice(timbre, pitch, mirror(gain), duration - length);
+  });
 }
 
 /** Schedule once on the audio clock so dropped frames cannot retrigger the attack. */
-export function followCollapseAnimation(
+export function followShelfAnimation(
   element: HTMLElement,
   begin: (duration: number) => (() => void) | undefined,
   instant: () => void

@@ -2,32 +2,27 @@
   import {
     faChevronLeft,
     faChevronRight,
-    faClockRotateLeft,
-    faFloppyDisk,
-    faPause,
+    faChartSimple,
     faPlay,
-    faRepeat,
-    faSpinner,
-    faTrash,
+    faRotateLeft,
     faXmark,
-    type IconDefinition
+    faSnowflake,
+    faLocationCrosshairs
   } from '@fortawesome/free-solid-svg-icons';
   import type { TrackingHistory } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
   import {
     getChapterData,
     type SectionWithProgress
   } from '$lib/components/book-reader/book-toc/book-toc';
-  import { dialogManager } from '$lib/data/dialog-manager';
   import type { BooksDbStatistic } from '$lib/data/database/books-db/versions/books-db';
   import type { ReadingGoal } from '$lib/data/reading-goal';
   import { lastBlurredTrackerItems$, skipKeyDownListener$ } from '$lib/data/store';
-  import { secondsToMinutes, toTimeString } from '$lib/functions/statistic-util';
-  import { caluclatePercentage, dummyFn } from '$lib/functions/utils';
+  import { toTimeString } from '$lib/functions/statistic-util';
+  import { caluclatePercentage } from '$lib/functions/utils';
   import { createEventDispatcher, onMount } from 'svelte';
   import Fa from 'svelte-fa';
 
-  export let fontColor: string;
-  export let backgroundColor: string;
+  export let readerSurfaceStyle: string;
   export let actionInProgress: boolean;
   export let hadError: boolean;
   export let currentReadingGoal: ReadingGoal | undefined;
@@ -55,43 +50,60 @@
   export let bookStartDate: string;
 
   const dispatch = createEventDispatcher<{
-    trackerMenuClosed: void;
+    trackerMenuClosed: 'resume' | 'pause' | undefined;
     updateCurrentLocation: void;
     freezeCurrentLocation: void;
     saveStatistics: void;
     revertStatistic: TrackingHistory;
   }>();
 
-  const actions = [
-    { icon: faPlay, event: 'toggleTracker', title: 'Toggle Tracker' },
-    { icon: faRepeat, event: 'updateCurrentLocation', title: 'Update Position' },
-    { icon: faClockRotateLeft, event: 'freezeCurrentLocation', title: 'Toggle Freeze Position' },
-    { icon: faFloppyDisk, event: 'saveStatistics', title: 'Save' }
+  let dialog: HTMLDialogElement;
+  const trackingItemsPerPage = 15;
+  // A single quick page turn can otherwise project an entire book in seconds.
+  const estimateWarmupSeconds = 30;
+  $: earlyPace = sessionStatistics.readingTime < estimateWarmupSeconds;
+  let trackingHistoryIndex = 0;
+
+  $: totals = [
+    { label: 'Today', stats: todaysStatistics },
+    { label: 'All time', stats: allTimeStatistics },
+    ...(bookCompletionStatistics ? [{ label: 'At finish', stats: bookCompletionStatistics }] : []),
+    ...(autoScrollerStatistics ? [{ label: 'Auto-scroll', stats: autoScrollerStatistics }] : [])
   ];
 
-  const trackingItemsPerPage = 15;
+  $: chapterEstimate = getChapterEstimate(
+    sectionData,
+    exploredCharCount,
+    sessionStatistics.lastReadingSpeed
+  );
+  $: estimates = [
+    { key: 'finishChapterETA', label: 'Chapter', value: chapterEstimate },
+    { key: 'finishETA', label: 'Book', value: timeToFinishBook }
+  ].filter((item) => item.value && item.value !== 'N/A');
 
-  let trackingHistoryIndex = 0;
-  let timeToFinishChapter = '';
+  $: goals = [
+    {
+      label: 'Time',
+      value: currentTimeGoal,
+      target: currentReadingGoal?.timeGoal || 0,
+      format: toTimeString
+    },
+    {
+      label: 'Characters',
+      value: currentCharacterGoal,
+      target: currentReadingGoal?.characterGoal || 0,
+      format: (n: number) => n.toLocaleString()
+    }
+  ].filter((goal) => goal.target > 0);
 
-  $: allStatistics = autoScrollerStatistics
-    ? [
-        { id: 'Current Session', ...sessionStatistics },
-        { id: 'Today', ...todaysStatistics },
-        { id: 'All Time', ...allTimeStatistics },
-        ...(bookCompletionStatistics
-          ? [{ id: 'Book Completion', ...bookCompletionStatistics }]
-          : []),
-        { id: 'Autoscroller', ...autoScrollerStatistics }
-      ]
-    : [
-        { id: 'Current Session', ...sessionStatistics },
-        { id: 'Today', ...todaysStatistics },
-        { id: 'All Time', ...allTimeStatistics },
-        ...(bookCompletionStatistics
-          ? [{ id: 'Book Completion', ...bookCompletionStatistics }]
-          : [])
-      ];
+  function getChapterEstimate(sections: SectionWithProgress[], position: number, speed: number) {
+    if (!sections?.length || !speed) return '';
+    const [chapters, index] = getChapterData(sections);
+    const chapter = chapters[index];
+    if (!chapter || chapter.characters == null || chapter.startCharacter == null) return '';
+    const remaining = Math.max(0, chapter.startCharacter + chapter.characters - position);
+    return toTimeString(Math.floor((remaining * 3600) / speed));
+  }
 
   $: currentTrackingHistoryIndex = Math.max(0, trackingHistoryIndex * trackingItemsPerPage);
 
@@ -103,52 +115,24 @@
   $: hasNextPage = trackingHistory.length > currentTrackingHistoryIndex + trackingItemsPerPage;
 
   onMount(() => {
+    const previousSkip = $skipKeyDownListener$;
     $skipKeyDownListener$ = true;
-    dialogManager.dialogs$.next([
-      {
-        component: '<div/>',
-        disableCloseOnClick: true
-      }
-    ]);
-
-    if (sectionData) {
-      const [mainChapters, chapterIndex] = getChapterData(sectionData);
-      const currentChapter = mainChapters[chapterIndex];
-      const remainingCharacters =
-        (currentChapter.startCharacter ?? 0) +
-        (currentChapter.characters ?? 0) -
-        (exploredCharCount ?? 0);
-
-      timeToFinishChapter = sessionStatistics.lastReadingSpeed
-        ? toTimeString(
-            Math.max(
-              0,
-              Math.floor(remainingCharacters / (sessionStatistics.lastReadingSpeed / 3600))
-            )
-          )
-        : 'N/A';
-    }
-
+    dialog.showModal();
+    const dismissOnBackdrop = (event: MouseEvent) => {
+      if (event.target === dialog) dispatch('trackerMenuClosed');
+    };
+    dialog.addEventListener('click', dismissOnBackdrop);
     return () => {
-      $skipKeyDownListener$ = false;
-      dialogManager.dialogs$.next([]);
+      dialog.removeEventListener('click', dismissOnBackdrop);
+      dialog.close();
+      $skipKeyDownListener$ = previousSkip;
     };
   });
 
-  function executeAction(event: string) {
-    switch (event) {
-      case 'toggleTracker':
-        wasTrackerPaused = !wasTrackerPaused;
-        break;
-      case 'updateCurrentLocation':
-      case 'freezeCurrentLocation':
-      case 'saveStatistics':
-        dispatch(event);
-        break;
+  $: metric = makeMetricFormatter($lastBlurredTrackerItems$);
 
-      default:
-        break;
-    }
+  function makeMetricFormatter(hidden: Set<string>) {
+    return (key: string, value: string) => (hidden.has(key) ? '•••' : value);
   }
 
   function handleBlurredKey(dataKey: string) {
@@ -164,267 +148,519 @@
 
     $lastBlurredTrackerItems$ = new Set([...$lastBlurredTrackerItems$]);
   }
-
-  function getActionIcon(
-    action: { icon: IconDefinition; event: string; title: string },
-    trackerPaused: boolean
-  ) {
-    if (action.event === 'toggleTracker') {
-      return trackerPaused ? faPlay : faPause;
-    }
-
-    return action.icon;
-  }
 </script>
 
-<div class="flex items-center justify-between min-h-[60px] px-4">
-  <div class="mr-4">
-    {#if hadError}
-      Last Update failed
-    {/if}
-  </div>
-  <div
-    tabindex="0"
-    role="button"
-    title="Close Tracker Menu"
-    class="flex items-center hover:text-red-500 md:items-center"
-    on:click={() => dispatch('trackerMenuClosed')}
-    on:keyup={dummyFn}
-  >
-    <Fa icon={faXmark} />
-  </div>
-</div>
-<div class="flex flex-1 flex-col overflow-auto p-4">
-  {#if currentReadingGoal}
-    <div class="mb-6">
-      {#if currentReadingGoal.timeGoal}
-        {@const timeGoalPercentage = caluclatePercentage(
-          currentTimeGoal,
-          currentReadingGoal.timeGoal
-        )}
-        <div>
-          {secondsToMinutes(currentTimeGoal)} / {secondsToMinutes(currentReadingGoal.timeGoal)} Min ({timeGoalPercentage}%)
-        </div>
-        <!-- eslint-disable-next-line svelte/no-unknown-style-directive-property -->
-        <div class="w-full rounded-full h-2.5" style:background-Color={fontColor}>
-          <div
-            class="h-2.5 rounded-full opacity-70"
-            style:width={`${Math.min(100, timeGoalPercentage)}%`}
-            style:background-color={backgroundColor}
-          ></div>
-        </div>
-      {/if}
-      {#if currentReadingGoal.characterGoal}
-        {@const characterGoalPercentage = caluclatePercentage(
-          currentCharacterGoal,
-          currentReadingGoal.characterGoal
-        )}
-        <div class="mt-4">
-          {currentCharacterGoal} / {currentReadingGoal.characterGoal} Characters ({characterGoalPercentage}%)
-        </div>
-        <!-- eslint-disable-next-line svelte/no-unknown-style-directive-property -->
-        <div class="w-full rounded-full h-2.5" style:background-Color={fontColor}>
-          <!-- eslint-disable svelte/no-unknown-style-directive-property -->
-          <div
-            class="h-2.5 rounded-full opacity-70"
-            style:width={`${Math.min(100, characterGoalPercentage)}%`}
-            style:background-Color={backgroundColor}
-          ></div>
-          <!-- eslint-enable svelte/no-unknown-style-directive-property -->
-        </div>
-      {/if}
-      <div class="grid grid-cols-[max-content,auto] gap-x-4 gap-y-2 mt-4">
-        <div>Current Reading Goal:</div>
-        <div class="flex flex-col sm:block">
-          <span>{currentReadingGoalStart}</span>
-          {#if currentReadingGoalEnd && currentReadingGoalStart !== currentReadingGoalEnd}
-            <span>-</span>
-            <span>{currentReadingGoalEnd}</span>
+<dialog
+  bind:this={dialog}
+  class="reader-side-panel-shell writing-horizontal-tb"
+  style={readerSurfaceStyle}
+  aria-labelledby="tracker-title"
+  on:cancel|preventDefault={() => dispatch('trackerMenuClosed')}
+>
+  <div class="panel">
+    <header>
+      <Fa icon={faChartSimple} />
+      <h2 id="tracker-title">Reading tracker</h2>
+      {#if actionInProgress}<span role="status">Saving…</span>{/if}
+      <button
+        class="icon"
+        type="button"
+        aria-label="Close reading tracker"
+        data-sound="none"
+        on:click={() => dispatch('trackerMenuClosed')}><Fa icon={faXmark} /></button
+      >
+    </header>
+    <div class="scroll">
+      {#if hadError || canSaveStatistics}
+        <div class="notice" role="status">
+          {hadError ? 'Couldn’t save this session.' : 'Unsaved changes'}
+          {#if canSaveStatistics}
+            <button class="secondary" on:click={() => dispatch('saveStatistics')}
+              >{hadError ? 'Retry' : 'Save'}</button
+            >
           {/if}
         </div>
-        <div>Remaining Time left:</div>
-        <div>
-          {remainingTimeInReadingGoalWindow}
-        </div>
-      </div>
-    </div>
-  {/if}
-  {#each allStatistics as statistic (statistic.id)}
-    <div class="mb-7 last:mb-4">
-      <div class="flex items-center">
-        <div>
-          {statistic.id}
-        </div>
-        {#if statistic.id === 'Current Session'}
-          {#each actions as action (action.event)}
-            {#if action.event !== 'saveStatistics' || (action.event === 'saveStatistics' && canSaveStatistics)}
-              <div
-                tabindex="0"
-                role="button"
-                class="ml-4 hover:text-red-500"
-                title={action.title}
-                on:click={() => executeAction(action.event)}
-                on:keyup={dummyFn}
-              >
-                <Fa icon={getActionIcon(action, wasTrackerPaused)} />
-              </div>
-            {/if}
-          {/each}
-        {/if}
-      </div>
-      <hr />
-      <div class="grid grid-cols-[max-content,auto] gap-x-4 gap-y-2">
-        {#if statistic.id === 'All Time'}
-          <div class="mt-3">Book started on:</div>
-          <div class="mt-3">{bookStartDate}</div>
-        {/if}
-        {#if statistic.id === 'Book Completion' && bookCompletionStatistics}
-          <div class="mt-3">Completed on:</div>
-          <div class="mt-3">{bookCompletionStatistics.dateKey}</div>
-        {/if}
-        <button
-          class="text-left"
-          class:mt-3={statistic.id !== 'All Time' && statistic.id !== 'Book Completion'}
-          on:click={() => handleBlurredKey('charactersRead')}
-        >
-          Characters Read:
-        </button>
-        <div
-          role="button"
-          tabindex="0"
-          class:blur={$lastBlurredTrackerItems$.has('charactersRead')}
-          class:mt-3={statistic.id !== 'All Time' && statistic.id !== 'Book Completion'}
-          on:click={() => handleBlurredKey('charactersRead')}
-          on:keyup={dummyFn}
-        >
-          {statistic.charactersRead}
-        </div>
-        <button class="text-left" on:click={() => handleBlurredKey('lastReadingSpeed')}>
-          Reading Speed:
-        </button>
-        <div
-          role="button"
-          tabindex="0"
-          class:blur={$lastBlurredTrackerItems$.has('lastReadingSpeed')}
-          on:click={() => handleBlurredKey('lastReadingSpeed')}
-          on:keyup={dummyFn}
-        >
-          {statistic.lastReadingSpeed} / h
-        </div>
-        <button class="text-left" on:click={() => handleBlurredKey('readingTime')}>
-          Reading Time:
-        </button>
-        <div
-          role="button"
-          tabindex="0"
-          class:blur={$lastBlurredTrackerItems$.has('readingTime')}
-          on:click={() => handleBlurredKey('readingTime')}
-          on:keyup={dummyFn}
-        >
-          {toTimeString(statistic.readingTime)}
-        </div>
-        {#if statistic.id === 'Current Session'}
-          <button class="text-left" on:click={() => handleBlurredKey('finishETA')}>
-            Time to Finish Book:
-          </button>
-          <div
-            role="button"
-            tabindex="0"
-            class:blur={$lastBlurredTrackerItems$.has('finishETA')}
-            on:click={() => handleBlurredKey('finishETA')}
-            on:keyup={dummyFn}
+      {/if}
+      <section>
+        <h3>This session</h3>
+        <div class="timer-row">
+          <button
+            class="timer"
+            on:click={() => handleBlurredKey('readingTime')}
+            title="Show or hide reading time"
+            aria-label={`Reading time ${metric('readingTime', toTimeString(sessionStatistics.readingTime))}. Toggle visibility`}
           >
-            {timeToFinishBook}
-          </div>
-          {#if timeToFinishChapter}
-            <button class="text-left" on:click={() => handleBlurredKey('finishChapterETA')}>
-              Time to Finish Chapter:
-            </button>
-            <div
-              role="button"
-              tabindex="0"
-              class:blur={$lastBlurredTrackerItems$.has('finishChapterETA')}
-              on:click={() => handleBlurredKey('finishChapterETA')}
-              on:keyup={dummyFn}
+            {metric('readingTime', toTimeString(sessionStatistics.readingTime))}
+          </button>
+          <button
+            class="primary"
+            data-sound="none"
+            on:click={() => dispatch('trackerMenuClosed', 'resume')}
+          >
+            <Fa icon={faPlay} />
+            {sessionStatistics.readingTime || !wasTrackerPaused
+              ? 'Resume tracking'
+              : 'Start tracking'}
+          </button>
+        </div>
+        {#if !wasTrackerPaused}
+          <div class="notice">
+            Tracking resumes when you close this panel.
+            <button
+              class="secondary"
+              data-sound="none"
+              on:click={() => dispatch('trackerMenuClosed', 'pause')}>Keep paused</button
             >
-              {timeToFinishChapter}
+          </div>
+        {/if}
+        {#if frozenPosition >= 0}
+          <div class="notice">
+            Tracking is frozen at character {frozenPosition.toLocaleString()}.
+            <button class="secondary" on:click={() => dispatch('freezeCurrentLocation')}
+              >Unfreeze</button
+            >
+          </div>
+        {/if}
+        <div class="metrics">
+          <button
+            title="Show or hide characters read"
+            on:click={() => handleBlurredKey('charactersRead')}
+          >
+            <span>Characters read</span>
+            <strong
+              >{metric('charactersRead', sessionStatistics.charactersRead.toLocaleString())}</strong
+            >
+          </button>
+          <button
+            title="Show or hide reading speed"
+            on:click={() => handleBlurredKey('lastReadingSpeed')}
+          >
+            <span>Characters per hour</span>
+            <strong
+              >{metric(
+                'lastReadingSpeed',
+                sessionStatistics.lastReadingSpeed
+                  ? sessionStatistics.lastReadingSpeed.toLocaleString()
+                  : '—'
+              )}</strong
+            >
+          </button>
+        </div>
+        {#if earlyPace && sessionStatistics.lastReadingSpeed}
+          <p>
+            Speed is an early estimate. Time left appears after {estimateWarmupSeconds} seconds of reading.
+          </p>
+        {:else if estimates.length}
+          <h4>Estimated time left</h4>
+          {#each estimates as item}
+            <button
+              class="pair"
+              title="Show or hide estimate"
+              on:click={() => handleBlurredKey(item.key)}
+            >
+              <span>{item.label}</span>
+              {metric(item.key, item.value)}
+            </button>
+          {/each}
+        {:else}
+          <p>Turn a page while tracking to measure your reading speed.</p>
+        {/if}
+      </section>
+
+      {#if goals.length}
+        <section>
+          <h3>Reading goal</h3>
+          <p>
+            {currentReadingGoalStart}{#if currentReadingGoalEnd && currentReadingGoalStart !== currentReadingGoalEnd}
+              – {currentReadingGoalEnd}{/if} · {remainingTimeInReadingGoalWindow} left
+          </p>
+          {#each goals as goal}
+            {@const percent = caluclatePercentage(goal.value, goal.target)}
+            <div class="pair">
+              <span>{goal.label}</span>
+              {goal.format(goal.value)} / {goal.format(goal.target)} · {percent}%
+            </div>
+            <progress aria-label={goal.label} value={Math.min(100, percent)} max="100"></progress>
+          {/each}
+        </section>
+      {/if}
+
+      <section>
+        <h3>Book totals</h3>
+        <table>
+          <thead
+            ><tr
+              ><th scope="col">Period</th><th scope="col">Time</th><th scope="col">Characters</th
+              ><th scope="col">Chars/h</th></tr
+            ></thead
+          >
+          <tbody>
+            {#each totals as { label, stats }}
+              <tr>
+                <th scope="row">{label}</th>
+                <td>{metric('readingTime', toTimeString(stats.readingTime))}</td>
+                <td>{metric('charactersRead', stats.charactersRead.toLocaleString())}</td>
+                <td
+                  >{metric(
+                    'lastReadingSpeed',
+                    stats.lastReadingSpeed ? stats.lastReadingSpeed.toLocaleString() : '—'
+                  )}</td
+                >
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+        <p>
+          Started {bookStartDate}{#if bookCompletionStatistics}
+            · Finished {bookCompletionStatistics.dateKey}{/if}
+        </p>
+      </section>
+
+      <details>
+        <summary>Tracking position</summary>
+        <div class="pair"><span>Current</span>{lastExploredCharCount.toLocaleString()}</div>
+        <div class="pair">
+          <span>Previous</span>{previousLastExploredCharCount.toLocaleString()}
+        </div>
+        {#if frozenPosition >= 0}
+          <div class="pair"><span>Frozen</span>{frozenPosition.toLocaleString()}</div>
+        {/if}
+        <p>
+          Freeze your position to look back without counting reread pages. Tracking continues when
+          you return to this point.
+        </p>
+        <div class="tools">
+          <button
+            class="secondary"
+            disabled={frozenPosition >= 0 || exploredCharCount === lastExploredCharCount}
+            on:click={() => dispatch('updateCurrentLocation')}
+            ><Fa icon={faLocationCrosshairs} /> Update position</button
+          >
+          <button class="secondary" on:click={() => dispatch('freezeCurrentLocation')}
+            ><Fa icon={faSnowflake} />
+            {frozenPosition >= 0 ? 'Unfreeze' : 'Freeze position'}</button
+          >
+        </div>
+      </details>
+
+      {#if trackingHistoryItems.length}
+        <details>
+          <summary>Recent history</summary>
+          <table>
+            <thead><tr><th>Recorded</th><th>Seconds</th><th>Chars</th><th>Undo</th></tr></thead>
+            <tbody>
+              {#each trackingHistoryItems as item (item.id)}
+                <tr>
+                  <td
+                    >{item.dateTimeKey}{#if !item.saved}
+                      · Unsaved{/if}</td
+                  >
+                  <td>{item.timeDiff}</td>
+                  <td>{item.characterDiff}</td>
+                  <td
+                    ><button
+                      class="icon"
+                      disabled={actionInProgress}
+                      title="Revert entry"
+                      aria-label={`Revert entry at ${item.dateTimeKey}`}
+                      on:click={() => dispatch('revertStatistic', item)}
+                      ><Fa icon={faRotateLeft} /></button
+                    ></td
+                  >
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          {#if trackingHistory.length > trackingItemsPerPage}
+            <div class="pages">
+              <button
+                class="icon"
+                aria-label="Previous history page"
+                disabled={!trackingHistoryIndex}
+                on:click={() => trackingHistoryIndex--}><Fa icon={faChevronLeft} /></button
+              >
+              {trackingHistoryIndex + 1} / {Math.ceil(
+                trackingHistory.length / trackingItemsPerPage
+              )}
+              <button
+                class="icon"
+                aria-label="Next history page"
+                disabled={!hasNextPage}
+                on:click={() => trackingHistoryIndex++}><Fa icon={faChevronRight} /></button
+              >
             </div>
           {/if}
-
-          <div class="mt-3">Current Position:</div>
-          <div class="mt-3">{lastExploredCharCount}</div>
-          <div>Previous Position</div>
-          <div>{previousLastExploredCharCount}</div>
-          {#if frozenPosition > -1}
-            <div>Frozen Position</div>
-            <div>{frozenPosition}</div>
-          {/if}
-        {/if}
-      </div>
-      {#if statistic.id === 'Current Session' && trackingHistoryItems.length}
-        <details class="mt-3 mr-4">
-          <summary class="cursor-pointer">Recent History</summary>
-          <div class="grid grid-cols-[repeat(4,max-content)] gap-x-8 items-center">
-            {#each trackingHistoryItems as trackingHistoryItem (trackingHistoryItem.id)}
-              <div>{trackingHistoryItem.dateTimeKey}</div>
-              <div
-                class:text-green-500={trackingHistoryItem.timeDiff > 0}
-                class:text-red-500={trackingHistoryItem.timeDiff < 0}
-              >
-                {trackingHistoryItem.timeDiff}
-              </div>
-              <div
-                class:text-green-500={trackingHistoryItem.characterDiff > 0}
-                class:text-red-500={trackingHistoryItem.characterDiff < 0}
-              >
-                {trackingHistoryItem.characterDiff}
-              </div>
-              <div class="flex">
-                <button
-                  title="Revert Item"
-                  class="hover:text-red-500"
-                  on:click={() => dispatch('revertStatistic', trackingHistoryItem)}
-                >
-                  <Fa icon={faTrash} />
-                </button>
-                <div
-                  title="Item saved to Database"
-                  class="ml-4 cursor-not-allowed"
-                  class:text-green-500={trackingHistoryItem.saved}
-                >
-                  <Fa icon={faFloppyDisk} />
-                </div>
-              </div>
-            {/each}
-          </div>
-          <div class="flex justify-between mt-3">
-            <button
-              title={currentTrackingHistoryIndex === 0 ? '' : 'Previous Page'}
-              disabled={currentTrackingHistoryIndex === 0}
-              class:opacity-50={currentTrackingHistoryIndex === 0}
-              class:cursor-not-allowed={currentTrackingHistoryIndex === 0}
-              on:click={() => (trackingHistoryIndex -= 1)}
-            >
-              <Fa icon={faChevronLeft} />
-            </button>
-            <button
-              title={hasNextPage ? 'Next Page' : ''}
-              disabled={!hasNextPage}
-              class:opacity-50={!hasNextPage}
-              class:cursor-not-allowed={!hasNextPage}
-              on:click={() => (trackingHistoryIndex += 1)}
-            >
-              <Fa icon={faChevronRight} />
-            </button>
-          </div>
         </details>
       {/if}
     </div>
-  {/each}
-  {#if actionInProgress}
-    <div class="tap-highlight-transparent absolute inset-0 bg-black/[.2]" />
-    <div class="absolute inset-0 flex h-full w-full items-center justify-center text-7xl">
-      <Fa icon={faSpinner} spin />
-    </div>
-  {/if}
-</div>
+  </div>
+</dialog>
+
+<style>
+  dialog {
+    --line: color-mix(in srgb, currentColor 14%, transparent);
+    --soft: color-mix(in srgb, currentColor 6%, transparent);
+    --muted: color-mix(in srgb, var(--reader-page-text) 72%, var(--reader-page-bg));
+    --pad: clamp(1rem, 5vw, 1.75rem);
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(100%, 32rem);
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+  dialog::backdrop {
+    background: rgb(0 0 0 / 42%);
+    backdrop-filter: blur(3px);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] {
+      animation: enter 160ms ease-out;
+    }
+    @keyframes enter {
+      from {
+        transform: translateX(-2rem);
+        opacity: 0;
+      }
+    }
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  header,
+  .timer-row,
+  .pages,
+  .notice,
+  .tools,
+  .pair {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  header {
+    border-bottom: 1px solid var(--line);
+    padding: calc(0.65rem + env(safe-area-inset-top)) var(--pad) 0.65rem;
+  }
+  h2 {
+    flex: 1;
+    font-size: var(--reader-ui-title-font-size);
+    font-weight: 650;
+  }
+  h3,
+  summary {
+    font-weight: 600;
+  }
+  h4 {
+    font-size: var(--reader-ui-control-font-size);
+    font-weight: 600;
+    margin-top: 1rem;
+  }
+  header span {
+    font-size: var(--reader-ui-small-font-size);
+    color: var(--muted);
+  }
+  .scroll {
+    padding: 0 var(--pad) calc(1.5rem + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  section,
+  details {
+    border-bottom: 1px solid var(--line);
+  }
+  section {
+    padding: 1.3rem 0;
+  }
+  summary {
+    cursor: pointer;
+    margin-inline: -0.5rem;
+    padding: 1rem 0.5rem;
+  }
+  summary::marker {
+    color: var(--muted);
+    font-size: 0.8em;
+  }
+  details[open] {
+    padding-bottom: 1rem;
+  }
+  p,
+  .notice,
+  table {
+    font-size: var(--reader-ui-small-font-size);
+  }
+  p {
+    margin-top: 0.6rem;
+    color: var(--muted);
+  }
+  .timer-row,
+  .notice,
+  .pair {
+    justify-content: space-between;
+  }
+  .timer-row,
+  .tools {
+    flex-wrap: wrap;
+    margin-top: 0.6rem;
+  }
+  .timer {
+    font-size: clamp(2rem, 8vw, 2.55rem);
+    line-height: 1.2;
+    font-weight: 550;
+    letter-spacing: -0.045em;
+  }
+  .primary,
+  .secondary,
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    font-weight: 600;
+    min-height: 2.65rem;
+    font-size: var(--reader-ui-control-font-size);
+  }
+  .primary,
+  .secondary {
+    padding: 0.55rem 0.9rem;
+  }
+  .primary {
+    background: var(--reader-page-text);
+    color: var(--reader-page-bg);
+  }
+  .primary:hover {
+    opacity: 0.87;
+  }
+  .secondary {
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .icon {
+    width: 2.65rem;
+  }
+  header .icon {
+    margin-right: -0.6rem;
+    font-size: 1.2em;
+  }
+  button,
+  summary {
+    border-radius: 0.6rem;
+  }
+  button:not(.primary):enabled:hover,
+  summary:hover {
+    background: var(--soft);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--reader-page-text);
+    outline-offset: 2px;
+  }
+  .notice {
+    margin-top: 1rem;
+  }
+  .notice button {
+    flex-shrink: 0;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--soft);
+    border-radius: 0.8rem;
+    margin-top: 1.2rem;
+    padding: 0.4rem;
+  }
+  .metrics button {
+    text-align: left;
+    padding: 0.55rem 0.7rem;
+    overflow-wrap: anywhere;
+  }
+  .metrics span,
+  thead {
+    font-size: var(--reader-ui-small-font-size);
+    color: var(--muted);
+  }
+  strong {
+    display: block;
+    font-size: 1.25em;
+    font-weight: 600;
+  }
+  .pair {
+    width: 100%;
+    min-height: 2.25rem;
+    flex-wrap: wrap;
+    row-gap: 0;
+    font-size: var(--reader-ui-control-font-size);
+  }
+  .pair span {
+    color: var(--muted);
+  }
+  progress {
+    display: block;
+    width: 100%;
+    height: 0.45rem;
+    appearance: none;
+    border: none;
+    border-radius: 1rem;
+    overflow: hidden;
+    background: var(--line);
+    margin-bottom: 0.5rem;
+  }
+  progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  progress::-webkit-progress-value {
+    background: var(--reader-page-text);
+  }
+  progress::-moz-progress-bar {
+    background: var(--reader-page-text);
+  }
+  table {
+    width: 100%;
+    margin-top: 0.7rem;
+    text-align: right;
+  }
+  th,
+  td {
+    font-weight: 500;
+    padding: 0.45rem 0.15rem;
+    overflow-wrap: anywhere;
+  }
+  th:first-child,
+  td:first-child {
+    text-align: left;
+  }
+  tr + tr,
+  tbody {
+    border-top: 1px solid var(--line);
+  }
+  .pages {
+    justify-content: center;
+  }
+  @media (max-width: 420px) {
+    .primary {
+      width: 100%;
+    }
+    .metrics button {
+      padding-inline: 0.4rem;
+    }
+    .metrics {
+      align-items: end;
+    }
+    .tools button {
+      flex: 1;
+    }
+    table,
+    thead {
+      font-size: 0.75rem;
+    }
+  }
+</style>

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SoundEngine, type SoundCue } from '../../src/lib/functions/sound-engine.ts';
 import { interfaceSounds } from '../../src/lib/functions/interface-sounds.ts';
-import { getCollapseSoundVoices } from '../../src/lib/functions/collapse-sound.ts';
+import { getShelfSoundVoices } from '../../src/lib/functions/collapse-sound.ts';
 import {
   getPageSoundVoices,
   pageSoundOptions,
@@ -234,6 +234,26 @@ test('button clicks stay brief and drop has more body than pickup', async () => 
   assert.ok((await duration('drop')) > (await duration('grab')));
 });
 
+test('stopwatch clicks rise on start and fall on pause, even on a fast reversal', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  for (const cue of ['trackerStart', 'trackerPause', 'trackerStart'] as const) {
+    const score = interfaceSounds[cue];
+    const count = f.sources.length;
+    f.engine.play(cue);
+    f.engine.play('close');
+    await flush();
+    assert.equal(f.sources.length - count, score.length, 'the stopwatch replaces panel close');
+    const taps = score.filter((voice) => voice.timbre === 'tap');
+    const [press, latch] = taps;
+    assert.ok(latch.offset > press.offset);
+    const change = latch.frequency[0].value - press.frequency[0].value;
+    assert.ok(cue === 'trackerStart' ? change > 0 : change < 0);
+    assert.ok(score.every((voice) => voice.offset + voice.duration < 0.15));
+    f.context.currentTime += 0.05;
+  }
+});
+
 test('quick pickup/drop pairs stay audible without accumulating overlapping voices', async () => {
   const f = fixture();
   f.engine.unlock();
@@ -293,6 +313,18 @@ test('volume clamps invalid ranges and zero volume cancels playback', async () =
   await flush();
   assert.equal(f.sources.length, 0);
   assert.equal(f.gains[0].value, 0);
+});
+
+test('rapid page turns retrigger within the interface cooldown', async () => {
+  const f = fixture();
+  f.engine.configure(true, 0.4, true, 'fold');
+  f.engine.unlock();
+  for (let turn = 1; turn <= 3; turn++) {
+    f.engine.play('page');
+    await flush();
+    assert.equal(f.sources.length, turn * 2);
+    f.context.currentTime += 0.04;
+  }
 });
 
 test('auditioning a page sample does not replace the configured reading sound', async () => {
@@ -392,12 +424,12 @@ test('Fold is the default page sound', async () => {
 
 test('collapse schedules the preview envelopes once for the shelf duration', () => {
   const f = fixture();
-  assert.equal(f.engine.beginCollapseMotion(0.44), undefined);
+  assert.equal(f.engine.beginShelfMotion('collapse', 0.44), undefined);
   assert.equal(f.created, 0);
   f.engine.configure(true, 0.4, false);
   f.engine.unlock();
-  f.engine.beginCollapseMotion(0.44);
-  const score = getCollapseSoundVoices(0.44);
+  f.engine.beginShelfMotion('collapse', 0.44);
+  const score = getShelfSoundVoices('collapse', 0.44);
   assert.equal(f.sources.length, score.length);
   score.forEach((voice, index) => {
     const source = f.sources[index];
@@ -415,12 +447,25 @@ test('collapse schedules the preview envelopes once for the shelf duration', () 
   });
 });
 
+test('expanding a shelf reverses the glide and brings the glass note in late', () => {
+  const [down, glass] = getShelfSoundVoices('collapse', 0.44);
+  const [up, accent] = getShelfSoundVoices('expand', 0.44);
+  assert.equal(up.frequency[0].value, down.frequency.at(-1)!.value);
+  assert.equal(up.frequency.at(-1)!.value, down.frequency[0].value);
+  assert.ok(accent.offset > 0);
+  assert.equal(accent.offset + accent.duration, up.duration);
+  assert.deepEqual(
+    accent.gain.map((point) => point.value),
+    glass.gain.map((point) => point.value).reverse()
+  );
+});
+
 test('reversing a collapse or muting cancels held voices without another cue', () => {
   const f = fixture();
   f.engine.unlock();
-  const cancel = f.engine.beginCollapseMotion(0.44);
+  const cancel = f.engine.beginShelfMotion('collapse', 0.44);
   f.context.currentTime = 0.1;
-  f.engine.beginCollapseMotion(0.3);
+  f.engine.beginShelfMotion('expand', 0.3);
   assert.ok(f.sources.slice(0, 2).every((source) => source.stops.at(-1) === 0.1 + 0.005));
   f.context.currentTime = 0.2;
   cancel?.();
@@ -546,8 +591,11 @@ test('every cue uses short, finite envelopes and disconnects ended sources', asy
     'grab',
     'drop',
     'collapse',
+    'expand',
     'compact',
     'toggle',
+    'trackerStart',
+    'trackerPause',
     'open',
     'close',
     'navigate',
@@ -595,7 +643,8 @@ test('every voice starts and ends at silence with valid, ordered automation', ()
   const scores = [
     ...Object.values(interfaceSounds),
     ...pageSoundOptions.map(({ id }) => getPageSoundVoices(id)),
-    getCollapseSoundVoices()
+    getShelfSoundVoices('collapse'),
+    getShelfSoundVoices('expand')
   ];
   for (const score of scores) {
     for (const voice of score) {

@@ -33,7 +33,7 @@ Reader shortcuts use physical key positions where available. Press one key at a 
 | `F`   | Freeze or release the position used by the tracker while you look elsewhere in the book.                                  |
 | `Esc` | Close a footnote preview.                                                                                                 |
 
-Enable **Settings → Statistics → Enable Statistics** to use the tracker. Freezing a position and pausing the timer are separate controls.
+Enable **Settings → Statistics → Enable Statistics** to show the tracker in the reader footer. Click Play once to start, or Pause to stop the timer. The chart button opens session details and temporarily pauses tracking. Freezing a position and pausing the timer are separate controls.
 
 ### Navigation
 

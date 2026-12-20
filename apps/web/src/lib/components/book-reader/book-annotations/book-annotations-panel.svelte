@@ -44,8 +44,7 @@
   import AnnotationMarkdown from './annotation-markdown.svelte';
   import {
     annotationCommentCollapsedLineCount,
-    hasAnnotationCommentOverflow,
-    shouldOfferAnnotationCommentExpansionBeforeMeasurement
+    hasAnnotationCommentOverflow
   } from './annotation-comment-expansion';
 
   type AnnotationColorFilter = AnnotationColor | 'all';
@@ -458,17 +457,17 @@
       animationFrameId = window.requestAnimationFrame(() => {
         animationFrameId = 0;
 
-        if (!node.isConnected) {
+        if (!node.isConnected || !node.offsetWidth) {
           return;
         }
 
-        setCommentExpandable(
-          currentMeasurement.id,
-          shouldOfferAnnotationCommentExpansionBeforeMeasurement(
-            currentMeasurement.comment,
-            collapsedCommentLineCount
-          ) || hasAnnotationCommentOverflow(node, collapsedCommentLineCount)
-        );
+        const canExpand = hasAnnotationCommentOverflow(node);
+        setCommentExpandable(currentMeasurement.id, canExpand);
+        if (!canExpand && expandedCommentIds.has(currentMeasurement.id)) {
+          const nextExpanded = new Set(expandedCommentIds);
+          nextExpanded.delete(currentMeasurement.id);
+          expandedCommentIds = nextExpanded;
+        }
       });
     };
 
@@ -701,12 +700,7 @@
       {#each visibleAnnotations as annotation (annotation.id)}
         {@const chapterLabel = getChapterLabel(annotation)}
         {@const isCommentExpanded = expandedCommentIds.has(annotation.id)}
-        {@const canExpandAnnotationComment =
-          expandableCommentIds.has(annotation.id) ||
-          shouldOfferAnnotationCommentExpansionBeforeMeasurement(
-            annotation.comment,
-            collapsedCommentLineCount
-          )}
+        {@const canExpandAnnotationComment = expandableCommentIds.has(annotation.id)}
         <div
           class="annotation-item"
           class:annotation-item--editing={editingAnnotationId === annotation.id}
@@ -733,8 +727,7 @@
                 <div
                   use:measureCommentExpansion={{ id: annotation.id, comment: annotation.comment }}
                   class="annotation-item-comment"
-                  class:annotation-item-comment--clamped={!isCommentExpanded}
-                  class:annotation-item-comment--expanded={isCommentExpanded}
+                  class:annotation-comment--clamped={!isCommentExpanded}
                   style:--annotation-item-comment-line-clamp={collapsedCommentLineCount}
                 >
                   <AnnotationMarkdown text={annotation.comment} />
@@ -1263,16 +1256,12 @@
     white-space: normal;
   }
 
-  .annotation-item-comment--clamped {
+  .annotation-comment--clamped {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: var(--annotation-item-comment-line-clamp, 2);
     line-clamp: var(--annotation-item-comment-line-clamp, 2);
-  }
-
-  .annotation-item-comment--expanded {
-    display: block;
   }
 
   .annotation-item-comment-expand {

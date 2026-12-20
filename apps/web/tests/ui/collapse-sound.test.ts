@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
-import { followCollapseAnimation } from '../../src/lib/functions/collapse-sound.ts';
+import { followShelfAnimation } from '../../src/lib/functions/collapse-sound.ts';
 
 function fixture(t: TestContext, animated = true, localTime = 40) {
   let nextFrame = 0;
@@ -42,7 +42,7 @@ function fixture(t: TestContext, animated = true, localTime = 40) {
     getAnimations: () => (animated ? [animation] : [])
   };
   const calls: string[] = [];
-  const cancel = followCollapseAnimation(
+  const cancel = followShelfAnimation(
     element as unknown as HTMLElement,
     (duration) => {
       calls.push('begin ' + duration);

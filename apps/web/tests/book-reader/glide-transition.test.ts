@@ -325,7 +325,7 @@ for (const vertical of [false, true]) {
   });
 }
 
-test('retargeting a glide preserves the audio gesture and cancellation cannot sound like a completed turn', (t) => {
+test('rapid flips cue each skipped landing while preserving the glide sound', (t) => {
   const sound = observeSound(t);
   const state = setup(t);
   state.manager.nextPage();
@@ -333,6 +333,9 @@ test('retargeting a glide preserves the audio gesture and cancellation cannot so
   const phase = sound.updates.at(-1)!.progress;
   state.manager.nextPage();
   state.step(116);
+  assert.deepEqual(sound.clips, ['page']);
+  state.manager.nextPage();
+  assert.deepEqual(sound.clips, ['page', 'page']);
   assert.equal(sound.starts, 1);
   assert.ok(sound.updates.at(-1)!.progress > phase);
   state.manager.jumpTo(2520, false);

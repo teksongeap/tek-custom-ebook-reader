@@ -29,8 +29,6 @@
   import { createEventDispatcher } from 'svelte';
   import Fa from 'svelte-fa';
   import SortArrow from './sort-arrow.svelte';
-  import { quintOut } from 'svelte/easing';
-  import { scale } from 'svelte/transition';
 
   export let hasBookOpened: boolean;
   export let selectMode: boolean;
@@ -57,17 +55,6 @@
     replicateAllData: void;
     cancelReplication: void;
   }>();
-
-  const inAnimationParams = {
-    delay: 150,
-    duration: 150,
-    easing: quintOut
-  };
-
-  const outAnimationParams = {
-    duration: 150,
-    easing: quintOut
-  };
 
   type MergeEntry = (typeof mergeEntries)[keyof typeof mergeEntries];
 
@@ -467,12 +454,7 @@
         </nav>
       {/if}
     {:else}
-      <div
-        title="Cancel Operation"
-        class="book-manager-operation library-operation"
-        in:scale={inAnimationParams}
-        out:scale={outAnimationParams}
-      >
+      <div title="Cancel Operation" class="book-manager-operation library-operation">
         <Popover contentText={cancelTooltip} contentStyles={'padding: 0.75rem'} eventType="pointer">
           <div
             tabindex="0"

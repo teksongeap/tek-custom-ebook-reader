@@ -12,6 +12,7 @@
   export let bookCharCount = 0;
   export let sectionData: SectionWithProgress[] = [];
   export let showCharacterCounter = true;
+  export let showRatio = false;
   export let expanded = true;
   export let chromeStyle = '';
 
@@ -56,48 +57,57 @@
     style={chromeStyle}
     transition:fly|local={{ y: 300, easing: quintInOut }}
   >
+    <div class="reader-footer-controls reader-footer-start">
+      <slot name="tracker" />
+    </div>
     <div id="ttu-footer-progress" class="reader-footer-content" hidden={!bookCharCount}>
-      <div class="reader-footer-summary">
-        <div class="reader-footer-progress">
-          <span class="reader-footer-book-percent">{percentText}</span>
-          <div class="reader-footer-chapter" title={chapterLabel}>
-            <span class="sr-only">Current chapter: </span>
-            <span class="reader-footer-chapter-label">{chapterLabel}</span>
-          </div>
-          <div
-            class="reader-footer-track"
-            role="progressbar"
-            aria-label="Book progress"
-            aria-valuenow={percent}
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuetext={progressDescription}
-            bind:clientWidth={trackWidth}
-          >
-            <span class="reader-footer-fill" style:width={`${percent}%`}></span>
-            {#each markers as marker (marker.key)}
-              <span
-                class="reader-footer-chapter-mark"
-                style:left={`${marker.position}%`}
-                aria-hidden="true"
-              ></span>
-            {/each}
-          </div>
-        </div>
+      <div class="reader-footer-chapter" title={chapterLabel}>
+        <span class="sr-only">Current chapter: </span>
+        <span class="reader-footer-chapter-label">{chapterLabel}</span>
+      </div>
+      <div
+        class="reader-footer-track"
+        role="progressbar"
+        aria-label="Book progress"
+        aria-valuenow={percent}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuetext={progressDescription}
+        bind:clientWidth={trackWidth}
+      >
+        <span class="reader-footer-fill" style:width={`${percent}%`}></span>
+        {#each markers as marker (marker.key)}
+          <span
+            class="reader-footer-chapter-mark"
+            style:left={`${marker.position}%`}
+            aria-hidden="true"
+          ></span>
+        {/each}
       </div>
     </div>
     <div class="reader-footer-end">
-      {#if showCharacterCounter && bookCharCount}
-        <span
-          class="reader-footer-count"
-          title={`Character position: ${currentCount} of ${totalCount}`}
-        >
-          <span class="sr-only">Character position: </span>
-          <span class="reader-footer-count-values"
-            ><span>{currentCount}</span> / <span>{totalCount}</span></span
+      {#if bookCharCount}
+        {#if showCharacterCounter}
+          <button
+            type="button"
+            class="reader-footer-progress"
+            aria-label={showRatio
+              ? `${currentCount} of ${totalCount} characters. Show percentage`
+              : `${percentText} of book. Show character count`}
+            on:click|stopPropagation={() => (showRatio = !showRatio)}
           >
-          <span class="reader-footer-count-unit">characters</span>
-        </span>
+            {#if showRatio}
+              <span class="reader-footer-count">
+                <span class="reader-footer-count-values">{currentCount} / {totalCount}</span>
+                <span class="reader-footer-count-unit">characters</span>
+              </span>
+            {:else}
+              <span class="reader-footer-book-percent">{percentText}</span>
+            {/if}
+          </button>
+        {:else}
+          <span class="reader-footer-progress reader-footer-book-percent">{percentText}</span>
+        {/if}
       {/if}
       <div class="reader-footer-controls">
         <slot name="actions" />

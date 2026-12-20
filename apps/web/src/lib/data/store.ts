@@ -144,6 +144,10 @@ export const showCharacterCounter$ = writableBooleanLocalStorageSubject()(
   'showCharacterCounter',
   true
 );
+export const preferCharacterRatio$ = writableBooleanLocalStorageSubject()(
+  'preferCharacterRatio',
+  false
+);
 export const viewMode$ = writableStringLocalStorageSubject<ViewMode>()(
   'viewMode',
   ViewMode.Paginated

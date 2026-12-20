@@ -14,7 +14,7 @@
     BooksDbReadingGoal,
     BooksDbStatistic
   } from '$lib/data/database/books-db/versions/books-db';
-  import { dialogManager } from '$lib/data/dialog-manager';
+  import { soundDesign } from '$lib/data/sound-design';
   import { PAGE_CHANGE } from '$lib/data/events';
   import { logger } from '$lib/data/logger';
   import { MergeMode } from '$lib/data/merge-mode';
@@ -42,7 +42,6 @@
     getSecondsToDate,
     toTimeString
   } from '$lib/functions/statistic-util';
-  import { clickOutside } from '$lib/functions/use-click-outside';
   import { filterNotNullAndNotUndefined } from '$lib/functions/utils';
   import {
     fromEvent,
@@ -56,14 +55,13 @@
     throttleTime
   } from 'rxjs';
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
-  import { quintInOut } from 'svelte/easing';
-  import { fly } from 'svelte/transition';
 
   export let fontColor: string;
   export let fontSize = 20;
   export let backgroundColor: string;
   export let bookTitle: string;
   export let wasTrackerPaused: boolean;
+  export let sessionSeconds = 0;
   export let exploredCharCount: number;
   export let bookCharCount: number;
   export let sectionData: SectionWithProgress[];
@@ -153,7 +151,12 @@
     statistics.set(todayKey, todaysStatistics);
     statisticsToStore.add(todayKey);
 
-    updateStatistic(sessionStatistics, timeDiff, characterDiff, lastStatisticModified);
+    sessionStatistics = updateStatistic(
+      { ...sessionStatistics },
+      timeDiff,
+      characterDiff,
+      lastStatisticModified
+    );
     updateStatistic(allTimeStatistics, timeDiff, characterDiff, lastStatisticModified);
 
     for (let index = 0, { length } = trackerHistory; index < length; index += 1) {
@@ -226,10 +229,6 @@
     } finally {
       actionInProgress = false;
       lastTrackerFlushTime = Date.now();
-
-      if ($isTrackerMenuOpen$) {
-        updateReadingGoalWindow();
-      }
     }
 
     return [hadError, toUpdate.length];
@@ -312,7 +311,7 @@
   const dispatch = createEventDispatcher<{
     trackerAvailable: void;
     statisticsSaved: void;
-    trackerMenuClosed: void;
+    trackerMenuClosed: 'resume' | 'pause' | undefined;
   }>();
   const yomiObserver = new MutationObserver(handleYomiMutation);
   const dictionaryObserver = new MutationObserver(handleMutation);
@@ -355,11 +354,12 @@
     reduceToEmptyString()
   );
 
+  $: sessionSeconds = sessionStatistics.readingTime;
   $: hasReadingGoal = !!($readingGoal$.goalStartDate && todayKey >= $readingGoal$.goalStartDate);
 
   $: handleVisibilityChange(visibilityState);
 
-  $: updateReadingGoalWindowForPausedState($isTrackerMenuOpen$);
+  $: if ($isTrackerMenuOpen$ && !actionInProgress) void updateReadingGoalWindow();
   $: readerSurfaceStyle = getReaderSurfaceStyle({ fontSize, fontColor, backgroundColor });
 
   $: if (!$isTrackerPaused$) {
@@ -543,6 +543,8 @@
     );
     trackingHistory.sort((t1, t2) => (t2.dateTimeKey > t1.dateTimeKey ? 1 : -1));
     sessionStatistics = { ...sessionStatistics };
+    allTimeStatistics = { ...allTimeStatistics };
+    if (entry.dateKey === todayKey) todaysStatistics = { ...entry };
 
     updateTimeToFinishBook();
     flushUpdates();
@@ -569,12 +571,6 @@
     ) {
       pausedByAutoPause = false;
       isTrackerPaused$.next(false);
-    }
-  }
-
-  function updateReadingGoalWindowForPausedState(isTrackerMenuOpen: boolean) {
-    if (isTrackerMenuOpen && wasTrackerPaused) {
-      updateReadingGoalWindow();
     }
   }
 
@@ -671,6 +667,12 @@
     }
   }
 
+  function pauseForLimit() {
+    wasTrackerPaused = true;
+    isTrackerPaused$.next(true);
+    soundDesign.play('trackerPause');
+  }
+
   function processTicks() {
     const now = Date.now();
     const nowTick = trackerIdleTime ? Math.min(trackerIdleTime, now) : now;
@@ -680,8 +682,7 @@
     lastTrackerTick = nowTick;
 
     if (trackerIdleTimeReached) {
-      wasTrackerPaused = true;
-      isTrackerPaused$.next(true);
+      pauseForLimit();
 
       if (frozenPosition === -1) {
         if ($adjustStatisticsAfterIdleTime$) {
@@ -710,8 +711,7 @@
           finalCharacterDiff <= -Math.abs($trackerBackwardSkipThreshold$))
       ) {
         if ($trackerSkipThresholdAction$ === TrackerSkipThresholdAction.PAUSE) {
-          wasTrackerPaused = true;
-          isTrackerPaused$.next(true);
+          pauseForLimit();
           return;
         }
         finalCharacterDiff = 0;
@@ -801,48 +801,35 @@
 <svelte:document bind:visibilityState />
 
 {#if $isTrackerMenuOpen$}
-  <div
-    class="reader-side-panel-shell writing-horizontal-tb fixed top-0 left-0 z-[60] flex h-full w-full max-w-xl flex-col justify-between"
-    style={readerSurfaceStyle}
-    in:fly|local={{ x: -100, duration: 100, easing: quintInOut }}
-    use:clickOutside={() => {
-      if (!actionInProgress) {
-        dialogManager.dialogs$.next([]);
-        dispatch('trackerMenuClosed');
-      }
-    }}
-  >
-    <BookTimerMenu
-      {fontColor}
-      {backgroundColor}
-      {actionInProgress}
-      {hadError}
-      {currentReadingGoal}
-      {currentTimeGoal}
-      {currentCharacterGoal}
-      {currentReadingGoalStart}
-      {currentReadingGoalEnd}
-      {remainingTimeInReadingGoalWindow}
-      {timeToFinishBook}
-      {exploredCharCount}
-      {lastExploredCharCount}
-      {previousLastExploredCharCount}
-      {frozenPosition}
-      {trackingHistory}
-      {sessionStatistics}
-      {todaysStatistics}
-      {allTimeStatistics}
-      {bookCompletionStatistics}
-      {autoScrollerStatistics}
-      {bookStartDate}
-      {sectionData}
-      canSaveStatistics={statisticsToStore.size > 0}
-      bind:wasTrackerPaused
-      on:trackerMenuClosed
-      on:freezeCurrentLocation
-      on:updateCurrentLocation={updateLastExploredCharCount}
-      on:saveStatistics={() => flushUpdates()}
-      on:revertStatistic={revertTrackerHistory}
-    />
-  </div>
+  <BookTimerMenu
+    {readerSurfaceStyle}
+    {actionInProgress}
+    {hadError}
+    {currentReadingGoal}
+    {currentTimeGoal}
+    {currentCharacterGoal}
+    {currentReadingGoalStart}
+    {currentReadingGoalEnd}
+    {remainingTimeInReadingGoalWindow}
+    {timeToFinishBook}
+    {exploredCharCount}
+    {lastExploredCharCount}
+    {previousLastExploredCharCount}
+    {frozenPosition}
+    {trackingHistory}
+    {sessionStatistics}
+    {todaysStatistics}
+    {allTimeStatistics}
+    {bookCompletionStatistics}
+    {autoScrollerStatistics}
+    {bookStartDate}
+    {sectionData}
+    canSaveStatistics={!actionInProgress && statisticsToStore.size > 0}
+    {wasTrackerPaused}
+    on:trackerMenuClosed
+    on:freezeCurrentLocation
+    on:updateCurrentLocation={updateLastExploredCharCount}
+    on:saveStatistics={() => flushUpdates()}
+    on:revertStatistic={revertTrackerHistory}
+  />
 {/if}

@@ -32,8 +32,7 @@
   import {
     annotationCommentCollapsedLineCount,
     getAnnotationCommentScrollEdges,
-    hasAnnotationCommentOverflow,
-    shouldOfferAnnotationCommentExpansionBeforeMeasurement
+    hasAnnotationCommentOverflow
   } from './annotation-comment-expansion';
 
   export let contentEl: HTMLElement | undefined;
@@ -130,12 +129,6 @@
 
   $: renderedAnnotationIds = new Set(annotations.map((annotation) => annotation.id));
   $: annotationKey = JSON.stringify(annotations.map(getAnnotationHighlightKey));
-  $: commentCanExpandBeforeMeasurement = activeAnnotation?.comment
-    ? shouldOfferAnnotationCommentExpansionBeforeMeasurement(
-        activeAnnotation.comment,
-        collapsedCommentLineCount
-      )
-    : false;
 
   $: if (contentEl && annotationKey !== undefined && renderRevision >= 0) {
     redrawAnnotations();
@@ -433,21 +426,19 @@
 
     const preserveExpandedState =
       pinned && activeAnnotation?.id === annotation.id && isCommentExpanded;
-    const preserveCommentCanExpand = preserveExpandedState && commentCanExpand;
 
     activeAnnotation = annotation;
     if (isDifferentAnnotation || !popoverAnchor?.span.isConnected) {
       popoverAnchor = createPopoverAnchor(annotation.id, triggerEl, point);
     }
+    if (pinned && triggerEl && (!isPinned || isDifferentAnnotation)) {
+      soundDesign.play('click');
+    }
     isPinned = pinned;
     focusReturnEl = pinned ? triggerEl : undefined;
     isCommentExpanded = preserveExpandedState;
     resetCommentScrollEdges();
-    commentCanExpand =
-      shouldOfferAnnotationCommentExpansionBeforeMeasurement(
-        annotation.comment,
-        collapsedCommentLineCount
-      ) || preserveCommentCanExpand;
+    if (isDifferentAnnotation) commentCanExpand = false;
     popoverReady = false;
     popoverStyle = getBasePopoverStyle(annotation, true);
 
@@ -852,11 +843,7 @@
       return;
     }
 
-    const nextCanExpand =
-      shouldOfferAnnotationCommentExpansionBeforeMeasurement(
-        activeAnnotation.comment,
-        collapsedCommentLineCount
-      ) || hasAnnotationCommentOverflow(commentEl, collapsedCommentLineCount);
+    const nextCanExpand = hasAnnotationCommentOverflow(commentEl);
 
     if (commentCanExpand !== nextCanExpand) {
       commentCanExpand = nextCanExpand;
@@ -901,7 +888,7 @@
     await updatePopoverPosition({ preferredTop: expansionTop });
     await tick();
     await updatePopoverPosition({ preferredTop: expansionTop });
-    updateCommentScrollEdges();
+    await updateCommentExpansionState();
 
     if (shouldFocusExpandedControl) {
       commentExpandButtonEl?.focus({ preventScroll: true });
@@ -981,8 +968,7 @@
   async function refreshPopoverAfterViewportResize() {
     await tick();
     await updatePopoverPosition({ preserveTop: true });
-    await tick();
-    updateCommentScrollEdges();
+    await updateCommentExpansionState();
   }
 
   function handleDraftCommentKeydown(event: KeyboardEvent) {
@@ -1069,10 +1055,7 @@
       return;
     }
 
-    if (
-      key === 's' &&
-      (commentCanExpand || commentCanExpandBeforeMeasurement || isCommentExpanded)
-    ) {
+    if (key === 's' && commentCanExpand) {
       event.preventDefault();
       event.stopPropagation();
       void toggleCommentExpanded(true);
@@ -1613,7 +1596,7 @@
           <div
             bind:this={commentEl}
             class="book-annotation-card-comment"
-            class:book-annotation-card-comment--clamped={!isCommentExpanded}
+            class:annotation-comment--clamped={!isCommentExpanded}
             class:book-annotation-card-comment--expanded={isCommentExpanded}
             id={`annotation-comment-${activeAnnotation.id}`}
             tabindex={isCommentExpanded ? 0 : undefined}
@@ -1626,7 +1609,7 @@
             <AnnotationMarkdown text={activeAnnotation.comment} />
           </div>
         </div>
-        {#if commentCanExpand || commentCanExpandBeforeMeasurement}
+        {#if commentCanExpand}
           <button
             bind:this={commentExpandButtonEl}
             type="button"
@@ -2000,7 +1983,7 @@
     box-shadow: var(--app-focus-ring);
   }
 
-  .book-annotation-card-comment--clamped {
+  .annotation-comment--clamped {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;

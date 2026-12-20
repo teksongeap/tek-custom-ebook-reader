@@ -15,7 +15,7 @@ import {
   silentPageMotion,
   type PageMotionSound
 } from './page-motion-sound.ts';
-import { getCollapseSoundVoices } from './collapse-sound.ts';
+import { getShelfSoundVoices } from './collapse-sound.ts';
 import { interfaceSounds } from './interface-sounds.ts';
 import { createVoice, type SoundPoint } from './sound-voice.ts';
 
@@ -24,8 +24,11 @@ export type SoundCue =
   | 'grab'
   | 'drop'
   | 'collapse'
+  | 'expand'
   | 'compact'
   | 'toggle'
+  | 'trackerStart'
+  | 'trackerPause'
   | 'open'
   | 'close'
   | 'navigate'
@@ -42,8 +45,11 @@ const priority: Record<SoundCue, number> = {
   grab: 1,
   drop: 2,
   collapse: 2,
+  expand: 2,
   compact: 2,
   toggle: 1,
+  trackerStart: 4,
+  trackerPause: 4,
   navigate: 2,
   open: 3,
   close: 3,
@@ -180,7 +186,17 @@ export class SoundEngine {
       const now = this.context.currentTime;
       if (now - this.lastPlayed < 0.07) {
         const nextDragGesture = this.lastCue === 'drop' && next.cue === 'grab';
-        if (!nextDragGesture && priority[next.cue] <= this.lastPriority) return;
+        const nextPage = this.lastCue === 'page' && next.cue === 'page';
+        const trackerReversed =
+          (this.lastCue === 'trackerStart' && next.cue === 'trackerPause') ||
+          (this.lastCue === 'trackerPause' && next.cue === 'trackerStart');
+        if (
+          !nextDragGesture &&
+          !nextPage &&
+          !trackerReversed &&
+          priority[next.cue] <= this.lastPriority
+        )
+          return;
         for (const group of this.playing) this.release(group);
       }
       this.lastPlayed = now;
@@ -225,8 +241,10 @@ export class SoundEngine {
     return motion;
   }
 
-  beginCollapseMotion(duration: number) {
-    for (const group of this.playing) if (group.cue === 'collapse') this.release(group);
+  beginShelfMotion(cue: 'collapse' | 'expand', duration: number) {
+    for (const group of this.playing) {
+      if (group.cue === 'collapse' || group.cue === 'expand') this.release(group);
+    }
     if (
       this.disposed ||
       !this.enabled ||
@@ -239,7 +257,7 @@ export class SoundEngine {
 
     try {
       const group = this.render(
-        'collapse',
+        cue,
         this.context.currentTime + 0.005,
         this.pageSoundStyle,
         duration
@@ -291,13 +309,13 @@ export class SoundEngine {
     }
   }
 
-  private render(cue: SoundCue, at: number, pageStyle: PageSoundStyle, collapseDuration?: number) {
+  private render(cue: SoundCue, at: number, pageStyle: PageSoundStyle, shelfDuration?: number) {
     const context = this.context!;
     const score =
       cue === 'page'
         ? getPageSoundVoices(pageStyle)
-        : cue === 'collapse'
-          ? getCollapseSoundVoices(collapseDuration)
+        : cue === 'collapse' || cue === 'expand'
+          ? getShelfSoundVoices(cue, shelfDuration)
           : interfaceSounds[cue];
     let count = score.length;
     for (const group of this.playing) count += group.sources.size;

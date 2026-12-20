@@ -190,7 +190,7 @@ test('reader preparation uses the same indicator with the selected reader colors
   assert.doesNotMatch(html, /app-loading-dialog--framed|fa-spin/);
 });
 
-test('the footer presents chapter and progress as text with only collapse interactive', () => {
+test('footer defaults to percentage and offers a toggle only when the counter is enabled', () => {
   const { html } = renderFooter({
     chapterLabel: 'Chapter -∞ 수와 공간에 대한 강의',
     exploredCharCount: 6778,
@@ -201,27 +201,95 @@ test('the footer presents chapter and progress as text with only collapse intera
   assert.match(html, /Chapter -∞ 수와 공간에 대한 강의/);
   assert.match(html, /role="progressbar" aria-label="Book progress"/);
   assert.match(html, /aria-valuetext="7\.19% of book, 6,778 of 94,282 characters"/);
-  assert.equal((html.match(/<button\b/g) || []).length, 1);
+  assert.equal((html.match(/<button\b/g) || []).length, 2);
   assert.doesNotMatch(html, /Copy reading progress|Open contents|reader-footer-contents-icon/);
   assert.match(html, /class="reader-chrome-toggle reader-footer-toggle"/);
   assert.match(html, /aria-label="Hide reading progress"/);
-  assert.match(html, /class="reader-footer-count"/);
-  assert.match(html, /title="Character position: 6,778 of 94,282"/);
-  assert.match(html, /class="sr-only"[^>]*>Character position:/);
-  assert.match(html, /class="reader-footer-count-unit"[^>]*>characters/);
+  const footer = new JSDOM(html).window.document;
+  const progress = footer.querySelector('.reader-footer-end .reader-footer-progress')!;
+  assert.equal(progress.tagName, 'BUTTON');
+  assert.equal(progress.getAttribute('aria-label'), '7.19% of book. Show character count');
+  assert.equal(progress.textContent?.trim(), '7.19%');
+  assert.ok(footer.querySelector('.reader-footer-start'));
+  footer.defaultView?.close();
+  assert.doesNotMatch(html, /class="reader-footer-count"/);
   assert.doesNotMatch(html, /reader-footer-book-label|>Book<| chars<|·/);
+  const ratio = renderFooter({
+    exploredCharCount: 6778,
+    bookCharCount: 94282,
+    showRatio: true
+  }).html;
+  assert.match(ratio, /aria-label="6,778 of 94,282 characters. Show percentage"/);
+  assert.match(ratio, /6,778 \/ 94,282/);
+  assert.doesNotMatch(ratio, /class="reader-footer-book-percent"/);
   const withoutCounter = renderFooter({
+    showRatio: true,
     exploredCharCount: 6778,
     bookCharCount: 94282,
     showCharacterCounter: false
   }).html;
-  assert.doesNotMatch(withoutCounter, /class="reader-footer-count"/);
+  assert.match(withoutCounter, /7\.19%/);
+  assert.match(withoutCounter, /aria-valuetext="7\.19% of book"/);
+  assert.equal((withoutCounter.match(/<button\b/g) || []).length, 1);
+  assert.doesNotMatch(withoutCounter, /Show character count|class="reader-footer-count"/);
   const collapsed = renderFooter({ expanded: false, bookCharCount: 94282 }).html;
   assert.equal((collapsed.match(/<button\b/g) || []).length, 1);
   assert.match(collapsed, /class="reader-chrome-toggle reader-footer-reveal"/);
   assert.match(collapsed, /aria-label="Show reading progress"/);
   assert.match(collapsed, /aria-expanded="false"/);
   assert.doesNotMatch(collapsed, /<footer\b|role="progressbar"|reader-footer-controls/);
+});
+
+test('the tracker separates playback from session details in every state', async () => {
+  const controls = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/book-reading-tracker/tracker-controls.svelte'
+  );
+  for (const [paused, seconds, label, text] of [
+    [true, 0, 'Start tracking', 'Track'],
+    [false, 63, 'Pause tracking', '01:03'],
+    [true, 3601, 'Resume tracking', '01:00:01']
+  ] as const) {
+    const { html } = controls.default.render({ paused, seconds, frozen: false });
+    const dom = new JSDOM(html);
+    const buttons = dom.window.document.querySelectorAll('button');
+    assert.equal(buttons.length, 2);
+    assert.equal(buttons[0].getAttribute('aria-label'), label);
+    assert.equal(buttons[0].textContent?.trim(), text);
+    assert.equal(buttons[1].getAttribute('aria-label'), 'Open reading tracker');
+    assert.equal(buttons[1].getAttribute('aria-haspopup'), 'dialog');
+    dom.window.close();
+  }
+});
+
+test('tracker distinguishes temporary pauses and avoids instant finish estimates', async () => {
+  const menu = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker-menu.svelte'
+  );
+  const stats = { readingTime: 1, charactersRead: 1200, lastReadingSpeed: 4320000 };
+  const props = {
+    wasTrackerPaused: false,
+    sessionStatistics: stats,
+    todaysStatistics: stats,
+    allTimeStatistics: stats,
+    timeToFinishBook: '00:00:14',
+    trackingHistory: [],
+    sectionData: [],
+    frozenPosition: -1,
+    lastExploredCharCount: 1200,
+    previousLastExploredCharCount: 0
+  };
+  const early = menu.default.render(props).html;
+  assert.match(early, /Keep paused/);
+  assert.doesNotMatch(early, /00:00:14/);
+  const later = menu.default.render({
+    ...props,
+    wasTrackerPaused: true,
+    sessionStatistics: { ...stats, readingTime: 60, lastReadingSpeed: 72000 },
+    timeToFinishBook: '00:14:00'
+  }).html;
+  assert.doesNotMatch(later, /Keep paused/);
+  assert.match(later, /Resume tracking/);
+  assert.match(later, /00:14:00/);
 });
 
 test('the header uses an icon-only collapse control with the same caret styling as the footer', () => {

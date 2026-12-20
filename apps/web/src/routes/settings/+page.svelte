@@ -51,6 +51,7 @@
     secondDimensionMaxValue$,
     selectionToBookmarkEnabled$,
     showCharacterCounter$,
+    preferCharacterRatio$,
     showExternalPlaceholder$,
     startDayHoursForTracker$,
     statisticsEnabled$,
@@ -178,6 +179,7 @@
       bind:textMarginMode={$textMarginMode$}
       bind:enableReaderWakeLock={$enableReaderWakeLock$}
       bind:showCharacterCounter={$showCharacterCounter$}
+      bind:preferCharacterRatio={$preferCharacterRatio$}
       bind:viewMode={$viewMode$}
       bind:secondDimensionMaxValue={$secondDimensionMaxValue$}
       bind:firstDimensionMargin={$firstDimensionMargin$}

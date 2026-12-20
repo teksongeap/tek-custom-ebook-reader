@@ -11,7 +11,7 @@ import { notes, strike, type SoundVoice } from './sound-voice.ts';
 // for accents so repeated controls sit below the confirmation sounds.
 const { A3, D4, E4, Fs4, A4, B4, D5, E5, Fs5, A5 } = notes;
 
-type InterfaceCue = Exclude<SoundCue, 'page' | 'collapse'>;
+type InterfaceCue = Exclude<SoundCue, 'page' | 'collapse' | 'expand'>;
 
 // A slightly stretched octave and a delayed, softer unison decay at different
 // rates. A little separation gives the note width without a long reverb tail.
@@ -33,6 +33,20 @@ export const interfaceSounds: Record<InterfaceCue, SoundVoice[]> = {
   ],
   compact: [strike('felt', Fs4, 0.13, 0.075), strike('tap', D5, 0.046, 0.032)],
   toggle: [strike('tap', A4, 0.114, 0.071), strike('glass', D5, 0.076, 0.109, 0.026)],
+  // The same stopwatch plunger clicks in both directions. The latch rings
+  // higher on start and lands against felt on pause.
+  trackerStart: [
+    strike('tap', D5, 0.108, 0.024),
+    strike('glass', D5 * 2.68, 0.023, 0.012),
+    strike('tap', A5, 0.073, 0.028, 0.043),
+    strike('glass', A5, 0.041, 0.084, 0.043)
+  ],
+  trackerPause: [
+    strike('tap', D5, 0.108, 0.024),
+    strike('glass', D5 * 2.68, 0.023, 0.012),
+    strike('tap', D4, 0.11, 0.044, 0.036),
+    strike('felt', A3, 0.063, 0.075, 0.036)
+  ],
   open: [strike('felt', D4, 0.118, 0.204, 0, -0.12), ...chime(A4, 0.079, 0.27, 0.049, 0.23)],
   close: [strike('glass', A4, 0.08, 0.168, 0, 0.1), strike('felt', D4, 0.1, 0.202, 0.039, -0.06)],
   navigate: [strike('felt', Fs4, 0.112, 0.155), strike('glass', B4, 0.062, 0.173, 0.031, 0.12)],

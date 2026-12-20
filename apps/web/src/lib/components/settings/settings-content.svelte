@@ -22,6 +22,7 @@
     optionsForImportHTMLFixes,
     optionsForMergeMode,
     optionsForPaginationTransitionMode,
+    optionsForReadingProgress,
     optionsForReplicationSaveBehavior,
     optionsForTextMarginMode,
     optionsForTrackerAutoPause,
@@ -117,6 +118,7 @@
   export let enableReaderWakeLock: boolean;
 
   export let showCharacterCounter: boolean;
+  export let preferCharacterRatio: boolean;
 
   export let secondDimensionMaxValue: number;
 
@@ -739,9 +741,23 @@
         />
       </SettingsItemGroup>
     {/if}
-    <SettingsItemGroup title="Show Character Counter">
+    <SettingsItemGroup
+      title="Show Character Counter"
+      tooltip="Allow the reader footer to show your character position and the total."
+    >
       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={showCharacterCounter} />
     </SettingsItemGroup>
+    {#if showCharacterCounter}
+      <SettingsItemGroup
+        title="Reading Progress"
+        tooltip="Click or tap progress in the footer to change this setting for all books in this browser."
+      >
+        <ButtonToggleGroup
+          options={optionsForReadingProgress}
+          bind:selectedOptionId={preferCharacterRatio}
+        />
+      </SettingsItemGroup>
+    {/if}
     <SettingsItemGroup title="Disable Wheel Navigation">
       <ButtonToggleGroup
         options={optionsForToggle}
@@ -1023,7 +1039,7 @@
     </SettingsItemGroup>
     <SettingsItemGroup
       title="Enable Statistics"
-      tooltip="Enables the tracker icon in the bottom left corner of the reader which you need to use to start tracking your reading session"
+      tooltip="Use Play and Pause in the reader footer to track reading time and characters. The chart opens session details."
     >
       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={statisticsEnabled} />
     </SettingsItemGroup>

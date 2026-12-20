@@ -45,6 +45,11 @@ export const optionsForTextMarginMode: ToggleOption<TextMarginMode>[] = [
   { id: 'manual', text: 'Manual' }
 ];
 
+export const optionsForReadingProgress: ToggleOption<boolean>[] = [
+  { id: false, text: 'Percentage' },
+  { id: true, text: 'Character ratio' }
+];
+
 export const optionsForViewMode: ToggleOption<ViewMode>[] = [
   { id: ViewMode.Continuous, text: 'Continuous' },
   { id: ViewMode.Paginated, text: 'Paginated' }
