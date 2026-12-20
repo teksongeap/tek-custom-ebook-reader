@@ -43,7 +43,7 @@
     "@popperjs/core": "2.11.8",
     "@zip.js/zip.js": "2.4.26",
     "balanced-match": "3.0.1",
-    "dompurify": "3.5.1",
+    "dompurify": "3.5.2",
     "fake-indexeddb": "6.2.9",
     "fast-xml-parser": "5.12.1",
     "franc": "6.2.0",
