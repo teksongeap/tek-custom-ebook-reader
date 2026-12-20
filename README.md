@@ -33,7 +33,9 @@ Reader shortcuts use physical key positions where available. Press one key at a 
 | `F`   | Freeze or release the position used by the tracker while you look elsewhere in the book.                                  |
 | `Esc` | Close a footnote preview.                                                                                                 |
 
-Enable **Settings → Statistics → Enable Statistics** to show the tracker in the reader footer. Click Play once to start, or Pause to stop the timer. The chart button opens session details and temporarily pauses tracking. Freezing a position and pausing the timer are separate controls.
+Enable **Settings → Statistics → Enable Statistics** to show the tracker in the reader footer. Click Play once to start, or Pause to stop the timer. The chart button opens session details and temporarily pauses tracking. Freezing a position and pausing the timer are separate controls. The footer switches from `MM:SS` to `HH:MM:SS` at one hour.
+
+**Tracker Auto Pause** pauses when the reader tab is hidden in Moderate mode. Strict mode also pauses when you switch windows. In either mode, turn on **Dictionary Detection** to pause during a visible Yomitan, Yomichan or jpdb lookup. Tracking resumes after the last popup closes if the reader is active and the tracker was running. Yomitan’s Secure Container can prevent the reader from seeing popups. With Dictionary Detection off, lookups leave the timer alone. Idle time and skip limits apply independently.
 
 ### Navigation
 

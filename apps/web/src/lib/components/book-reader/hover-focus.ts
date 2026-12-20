@@ -8,6 +8,7 @@ import {
   referenceTargetHoverFocusEvent,
   type ReferenceTargetHoverFocusEventDetail
 } from '$lib/functions/reader-reference-layer/highlight';
+import { dictionaryPopupSelector } from './dictionary-popups';
 
 const hoverFocusBlockSelector =
   'blockquote, dd, dt, figcaption, h1, h2, h3, h4, h5, h6, li, p, pre, td, th, .para, .reader-paragraph';
@@ -15,7 +16,8 @@ const hoverFocusFallbackBlockSelector = 'div, section, article';
 const hoverFocusActivateDelay = 120;
 const hoverFocusDeactivateDelay = 240;
 const hoverFocusPopupSelector =
-  '.yomichan-popup, .yomichan-float, .yomitan-popup, .yomitan-float, [data-yomichan-popup], [data-yomitan-popup], .annotation-toolbar, [data-ttu-annotation-card], .app-popover-panel, .app-dialog, .app-loading-dialog, [role="dialog"]';
+  dictionaryPopupSelector +
+  ', .annotation-toolbar, [data-ttu-annotation-card], .app-popover-panel, .app-dialog, .app-loading-dialog, [role="dialog"]';
 
 type HoverFocusTarget = {
   contentEl: HTMLElement;

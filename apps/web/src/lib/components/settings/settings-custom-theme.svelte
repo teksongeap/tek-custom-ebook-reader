@@ -28,9 +28,9 @@
       rgbaExpression: 'rgba(255,255,255,1)'
     },
     selectionBackgroundColor: {
-      hexExpression: '#ffffff',
+      hexExpression: '#2a62b8',
       alphaValue: 1,
-      rgbaExpression: 'rgba(255,255,255,1)'
+      rgbaExpression: 'rgba(42,98,184,1)'
     },
     hintFuriganaShadowColor: {
       hexExpression: '#ffffff',

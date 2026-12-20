@@ -524,7 +524,7 @@
           if (autoBookmark) {
             fromEvent(window, 'scroll')
               .pipe(
-                skip(1),
+                filter(() => !restoringPosition && autoBookmark),
                 debounceTime(autoBookmarkTime * 1000),
                 takeUntil(merge(destroy$, contentReset$))
               )

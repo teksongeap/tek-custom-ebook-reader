@@ -1,11 +1,14 @@
 <script lang="ts">
   import {
+    dictionaryVisibility,
     getDefaultStatistic,
+    maxTrackerIdleMinutes,
+    reachedSkipThreshold,
+    shouldPauseTracker,
     isTrackerPaused$,
     type TrackingHistory,
     isTrackerMenuOpen$,
-    TrackerSkipThresholdAction,
-    TrackerAutoPause
+    TrackerSkipThresholdAction
   } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
   import BookTimerMenu from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker-menu.svelte';
   import type { SectionWithProgress } from '$lib/components/book-reader/book-toc/book-toc';
@@ -71,7 +74,7 @@
 
   export function processStatistics(
     characterDiff: number,
-    timeDiff = 1,
+    timeDiff: number,
     referenceTick = Date.now(),
     flushData = true
   ) {
@@ -115,7 +118,12 @@
       const otherDayStatistics =
         statistics.get(otherDayKey) || getDefaultStatistic(bookTitle, otherDayKey);
 
-      updateStatistic(otherDayStatistics, otherDayTimeDiff, characterDiff, lastStatisticModified);
+      updateStatistic(
+        otherDayStatistics,
+        otherDayTimeDiff,
+        overlappedDay ? 0 : characterDiff,
+        lastStatisticModified
+      );
 
       statistics.set(otherDayKey, otherDayStatistics);
       statisticsToStore.add(otherDayKey);
@@ -126,7 +134,7 @@
           dateKey: otherDayStatistics.dateKey,
           dateTimeKey,
           timeDiff: otherDayTimeDiff,
-          characterDiff,
+          characterDiff: 0,
           saved: false
         });
       }
@@ -274,8 +282,8 @@
     }
   }
 
-  let yomiPopover: HTMLElement | null;
-  let jpdbPopover: HTMLElement | null;
+  let windowFocused = document.hasFocus();
+  let focusTimer: number | undefined;
   let actionInProgress = false;
   let hadError = false;
   let pausedByAutoPause = false;
@@ -313,8 +321,6 @@
     statisticsSaved: void;
     trackerMenuClosed: 'resume' | 'pause' | undefined;
   }>();
-  const yomiObserver = new MutationObserver(handleYomiMutation);
-  const dictionaryObserver = new MutationObserver(handleMutation);
 
   const readingTracker$ = isTrackerPaused$.pipe(
     switchMap((isPaused) => {
@@ -337,9 +343,10 @@
     reduceToEmptyString()
   );
 
+  const idleSeconds = Math.min($trackerIdleTime$, maxTrackerIdleMinutes * 60);
   const updateTrackerIdleTime$ = isTrackerPaused$.pipe(
     switchMap((isPaused) =>
-      isPaused || $trackerIdleTime$ <= 0
+      isPaused || idleSeconds <= 0
         ? NEVER
         : merge(
             fromEvent(document, PAGE_CHANGE),
@@ -348,7 +355,7 @@
           ).pipe(
             startWith(true),
             throttleTime(1000),
-            tap(() => (trackerIdleTime = Date.now() + $trackerIdleTime$ * 1000))
+            tap(() => (trackerIdleTime = Date.now() + idleSeconds * 1000))
           )
     ),
     reduceToEmptyString()
@@ -357,7 +364,28 @@
   $: sessionSeconds = sessionStatistics.readingTime;
   $: hasReadingGoal = !!($readingGoal$.goalStartDate && todayKey >= $readingGoal$.goalStartDate);
 
-  $: handleVisibilityChange(visibilityState);
+  $: dictionaryVisible$ = dictionaryVisibility(
+    document,
+    $trackerAutoPause$,
+    $trackerPopupDetection$
+  );
+
+  $: shouldAutoPause = shouldPauseTracker(
+    $trackerAutoPause$,
+    visibilityState === 'hidden',
+    windowFocused,
+    $dictionaryVisible$
+  );
+
+  $: if (shouldAutoPause && !$isTrackerPaused$) {
+    pausedByAutoPause = true;
+    isTrackerPaused$.next(true);
+  } else if (!shouldAutoPause && pausedByAutoPause) {
+    pausedByAutoPause = false;
+    if ($isTrackerPaused$ && !wasTrackerPaused && !$isTrackerMenuOpen$) {
+      isTrackerPaused$.next(false);
+    }
+  }
 
   $: if ($isTrackerMenuOpen$ && !actionInProgress) void updateReadingGoalWindow();
   $: readerSurfaceStyle = getReaderSurfaceStyle({ fontSize, fontColor, backgroundColor });
@@ -394,96 +422,19 @@
     );
   }
 
-  $: if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !yomiPopover) {
-    yomiPopover = document.querySelector(
-      '.yomichan-popup,.yomichan-float,.yomitan-popup,.yomitan-float'
-    );
-
-    if (!yomiPopover) {
-      yomiObserver.observe(document.body, { childList: true, subtree: false });
-    }
-  } else {
-    yomiObserver.disconnect();
-  }
-
-  $: if ($trackerAutoPause$ !== TrackerAutoPause.OFF && !$trackerPopupDetection$) {
-    if (yomiPopover) {
-      dictionaryObserver.observe(yomiPopover, { attributes: true });
-    }
-
-    if (jpdbPopover) {
-      dictionaryObserver.observe(jpdbPopover, { attributes: true });
-    }
-  } else {
-    dictionaryObserver.disconnect();
-  }
-
   onMount(init);
-
-  onDestroy(() => {
-    yomiObserver.disconnect();
-    dictionaryObserver.disconnect();
-  });
-
-  function handleYomiMutation() {
-    yomiPopover = document.querySelector(
-      '.yomichan-popup,.yomichan-float,.yomitan-popup,.yomitan-float'
-    );
-
-    if (yomiPopover) {
-      yomiObserver.disconnect();
-    }
-  }
-
-  function handleMutation() {
-    if (!jpdbPopover && !yomiPopover) {
-      return;
-    }
-
-    const isDisplayed = isDictionaryDisplayed();
-
-    if (isDisplayed && !$isTrackerPaused$) {
-      pausedByAutoPause = true;
-      isTrackerPaused$.next(true);
-    } else if (!isDisplayed && $isTrackerPaused$ && !wasTrackerPaused && pausedByAutoPause) {
-      pausedByAutoPause = false;
-      isTrackerPaused$.next(false);
-    }
-  }
-
-  function isDictionaryDisplayed() {
-    return (
-      (yomiPopover && yomiPopover.style.visibility !== 'hidden') ||
-      (jpdbPopover && jpdbPopover.style.opacity !== '0')
-    );
-  }
+  onDestroy(() => window.clearTimeout(focusTimer));
 
   function handleBlur() {
-    if (
-      $isTrackerPaused$ ||
-      $trackerAutoPause$ !== TrackerAutoPause.STRICT ||
-      ($trackerPopupDetection$ && isDictionaryDisplayed())
-    ) {
-      return;
-    }
-
-    pausedByAutoPause = true;
-    isTrackerPaused$.next(true);
+    // Focus moving into a popup iframe also blurs the window. Wait for
+    // the browser to settle focus before deciding whether we left the page.
+    window.clearTimeout(focusTimer);
+    focusTimer = window.setTimeout(() => (windowFocused = document.hasFocus()), 0);
   }
 
   function handleFocus() {
-    if (
-      !$isTrackerPaused$ ||
-      !pausedByAutoPause ||
-      wasTrackerPaused ||
-      $trackerAutoPause$ !== TrackerAutoPause.STRICT ||
-      (!$trackerPopupDetection$ && isDictionaryDisplayed())
-    ) {
-      return;
-    }
-
-    pausedByAutoPause = false;
-    isTrackerPaused$.next(false);
+    window.clearTimeout(focusTimer);
+    windowFocused = true;
   }
 
   function updateLastExploredCharCount() {
@@ -550,34 +501,9 @@
     flushUpdates();
   }
 
-  function handleVisibilityChange(state: DocumentVisibilityState) {
-    if ($trackerAutoPause$ !== TrackerAutoPause.MODERATE) {
-      return;
-    }
-
-    if (
-      state === 'hidden' &&
-      !$isTrackerPaused$ &&
-      (!$trackerPopupDetection$ || !isDictionaryDisplayed())
-    ) {
-      pausedByAutoPause = true;
-      isTrackerPaused$.next(true);
-    } else if (
-      state === 'visible' &&
-      $isTrackerPaused$ &&
-      pausedByAutoPause &&
-      !wasTrackerPaused &&
-      ($trackerPopupDetection$ || !isDictionaryDisplayed())
-    ) {
-      pausedByAutoPause = false;
-      isTrackerPaused$.next(false);
-    }
-  }
-
   async function init() {
     try {
       todayKey = getDateKey($startDayHoursForTracker$);
-      jpdbPopover = document.getElementById('jpdb-popup');
 
       const statisticsForTitle = await database.getStatisticsForBook(bookTitle);
       const setFirstBookReadResult = await database.setFirstBookRead(
@@ -677,18 +603,20 @@
     const now = Date.now();
     const nowTick = trackerIdleTime ? Math.min(trackerIdleTime, now) : now;
     const trackerIdleTimeReached = trackerIdleTime && nowTick >= trackerIdleTime;
-    const elapsed = Math.round((nowTick - lastTrackerTick) / 1000);
+    if (nowTick < lastTrackerTick - 1000) lastTrackerTick = nowTick;
+    const elapsed = Math.max(0, Math.round((nowTick - lastTrackerTick) / 1000));
 
-    lastTrackerTick = nowTick;
+    // Carry fractional seconds forward instead of losing timer drift on every tick.
+    lastTrackerTick += elapsed * 1000;
 
     if (trackerIdleTimeReached) {
       pauseForLimit();
 
       if (frozenPosition === -1) {
         if ($adjustStatisticsAfterIdleTime$) {
-          processStatistics(0, elapsed - $trackerIdleTime$, lastTrackerTick, true);
+          processStatistics(0, elapsed - idleSeconds, nowTick, true);
         } else if (elapsed) {
-          processStatistics(0, elapsed, lastTrackerTick, true);
+          processStatistics(0, elapsed, nowTick, true);
         }
       }
 
@@ -697,35 +625,24 @@
 
     if (frozenPosition === -1) {
       const characterDiff = exploredCharCount - lastExploredCharCount;
-      let finalCharacterDiff =
-        characterDiff < 0 && Math.abs(characterDiff) > sessionStatistics.charactersRead
-          ? -sessionStatistics.charactersRead
-          : characterDiff;
-
-      if (
-        (finalCharacterDiff > 0 &&
-          $trackerForwardSkipThreshold$ &&
-          finalCharacterDiff >= $trackerForwardSkipThreshold$) ||
-        (finalCharacterDiff < 0 &&
-          $trackerBackwardSkipThreshold$ &&
-          finalCharacterDiff <= -Math.abs($trackerBackwardSkipThreshold$))
-      ) {
-        if ($trackerSkipThresholdAction$ === TrackerSkipThresholdAction.PAUSE) {
-          pauseForLimit();
-          return;
-        }
-        finalCharacterDiff = 0;
+      const skipped = reachedSkipThreshold(
+        characterDiff,
+        $trackerForwardSkipThreshold$,
+        $trackerBackwardSkipThreshold$
+      );
+      if (skipped && $trackerSkipThresholdAction$ === TrackerSkipThresholdAction.PAUSE) {
+        pauseForLimit();
+        return;
       }
+
+      const finalCharacterDiff = skipped
+        ? 0
+        : Math.max(-sessionStatistics.charactersRead, characterDiff);
 
       previousLastExploredCharCount = lastExploredCharCount;
       lastExploredCharCount = exploredCharCount;
 
-      processStatistics(
-        finalCharacterDiff,
-        elapsed,
-        lastTrackerTick,
-        now - lastTrackerFlushTime > 10000
-      );
+      processStatistics(finalCharacterDiff, elapsed, nowTick, now - lastTrackerFlushTime > 10000);
     }
   }
 

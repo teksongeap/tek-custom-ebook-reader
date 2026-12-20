@@ -4,6 +4,8 @@
  * All rights reserved.
  */
 
+import { readable } from 'svelte/store';
+import { observeDictionaryPopups } from '../dictionary-popups';
 import type { BooksDbStatistic } from '$lib/data/database/books-db/versions/books-db';
 import { writableSubject } from '$lib/functions/svelte/store';
 
@@ -15,6 +17,31 @@ export enum TrackerAutoPause {
   OFF = 'off',
   MODERATE = 'moderate',
   STRICT = 'strict'
+}
+
+export const maxTrackerIdleMinutes = 12 * 60;
+
+export function dictionaryVisibility(doc: Document, mode: TrackerAutoPause, enabled: boolean) {
+  return readable(false, (set) => {
+    if (mode === TrackerAutoPause.OFF || !enabled) return;
+    return observeDictionaryPopups(doc, set);
+  });
+}
+
+export function shouldPauseTracker(
+  mode: TrackerAutoPause,
+  hidden: boolean,
+  focused: boolean,
+  dictionaryVisible: boolean
+) {
+  return (
+    mode !== TrackerAutoPause.OFF &&
+    (hidden || dictionaryVisible || (mode === TrackerAutoPause.STRICT && !focused))
+  );
+}
+
+export function reachedSkipThreshold(change: number, forward: number, backward: number) {
+  return (forward > 0 && change >= forward) || (backward > 0 && change <= -backward);
 }
 
 export enum TrackerSkipThresholdAction {

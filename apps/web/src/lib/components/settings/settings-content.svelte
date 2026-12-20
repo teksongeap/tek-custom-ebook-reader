@@ -3,7 +3,7 @@
   import { faComputer, faPlus, faSpinner } from '@fortawesome/free-solid-svg-icons';
   import {
     TrackerAutoPause,
-    TrackerSkipThresholdAction
+    maxTrackerIdleMinutes
   } from '$lib/components/book-reader/book-reading-tracker/book-reading-tracker';
   import ButtonToggleGroup from '$lib/components/button-toggle-group/button-toggle-group.svelte';
   import { optionsForToggle } from '$lib/components/button-toggle-group/toggle-option';
@@ -49,8 +49,6 @@
     fontFamilyGroupOne$,
     fontFamilyGroupTwo$,
     horizontalCustomReadingPosition$,
-    textMarginMode$,
-    textMarginValue$,
     theme$,
     verticalCustomReadingPosition$
   } from '$lib/data/store';
@@ -147,6 +145,9 @@
   export let storageQuota: string;
 
   export let persistentStorage: boolean;
+  export let storageRequestPending: boolean;
+  export let storageRequestFailed: boolean;
+  export let requestStorage: () => Promise<void>;
 
   export let confirmClose: boolean;
 
@@ -257,10 +258,6 @@
   let isSyncingFootnoteRegexTextareaHeight = false;
   const footnoteRegexTextareas = new Set<HTMLTextAreaElement>();
 
-  $: if ($textMarginMode$ === 'auto') {
-    $textMarginValue$ = 0;
-  }
-
   $: verticalTextOrientationTooltip =
     verticalTextOrientation === 'mixed'
       ? 'Rotates the characters of horizontal scripts 90° clockwise'
@@ -287,8 +284,8 @@
     ? 'Avoids breaking words/sentences into different pages'
     : 'Allow words/sentences to break into different pages';
   $: persistentStorageTooltip = persistentStorage
-    ? 'Reader uses higher storage limit for local data'
-    : 'Uses lower temporary storage for local data.\nMay require bookmark or notification permissions for enablement';
+    ? 'This browser protects saved books from automatic cleanup. Manage this permission in browser settings.'
+    : 'Ask the browser to protect saved books from automatic cleanup. The browser may decline the request.';
   $: switch (importHTMLFixMode) {
     case ImportHTMLFixMode.OFF:
       importHTMLFixModeTooltip = 'Imports epub files as is';
@@ -330,19 +327,23 @@
 
   $: startOfDayHours = `${`${startDayHoursForTracker}`.padStart(2, '0')}:00`;
 
-  $: trackerIdleTimeInMin = secondsToMinutes(trackerIdleTime);
+  $: trackerIdleTimeInMin = Math.min(
+    maxTrackerIdleMinutes,
+    Math.max(0, secondsToMinutes(trackerIdleTime))
+  );
 
   $: switch (trackerAutoPause) {
     case TrackerAutoPause.OFF:
-      trackerAutoPauseTooltip = 'Tracker does not auto pause except for certain reader events';
+      trackerAutoPauseTooltip =
+        'Ignores dictionary popups and focus changes. Reader actions, idle time and skip limits can still pause tracking.';
       break;
     case TrackerAutoPause.STRICT:
       trackerAutoPauseTooltip =
-        'Tracker will auto pause on certain reader events and any kind of site focus loss (e. g. dictionary popup)';
+        'Pauses when you hide the tab or switch to another window. Dictionary Detection controls pauses for lookups.';
       break;
     default:
       trackerAutoPauseTooltip =
-        'Tracker will auto pause on certain reader events and when the reader tab loses focus';
+        'Pauses when the reader tab is hidden. Dictionary Detection controls pauses for lookups.';
       break;
   }
 
@@ -417,7 +418,7 @@
               }
             ])}
           on:delete={({ detail }) => {
-            $theme$ = optionsForTheme[optionsForTheme.length - 2]?.id || 'light-theme';
+            $theme$ = optionsForTheme.filter(({ id }) => id !== detail).at(-1)?.id || 'light-theme';
             delete $customThemes$[detail];
             $customThemes$ = { ...$customThemes$ };
           }}
@@ -518,7 +519,16 @@
       />
     </SettingsItemGroup>
     <SettingsItemGroup title="Font size">
-      <input type="number" class={inputClasses} step="1" min="1" bind:value={fontSize} />
+      <input
+        type="number"
+        class={inputClasses}
+        step="1"
+        min="1"
+        bind:value={fontSize}
+        on:blur={() => {
+          if (!fontSize || fontSize < 1) fontSize = 20;
+        }}
+      />
     </SettingsItemGroup>
     <SettingsItemGroup title="Line Height">
       <input
@@ -545,11 +555,7 @@
         min="0"
         bind:value={textIndentation}
         on:blur={() => {
-          const newValue = Number.parseFloat(`${textIndentation ?? 0}`);
-
-          if (isNaN(newValue) || newValue < 1) {
-            textIndentation = 0;
-          }
+          textIndentation = Math.max(0, textIndentation || 0);
         }}
       />
     </SettingsItemGroup>
@@ -562,11 +568,7 @@
           min="0"
           bind:value={textMarginValue}
           on:blur={() => {
-            const newValue = Number.parseFloat(`${textMarginValue ?? 0}`);
-
-            if (isNaN(newValue) || newValue < 1) {
-              textMarginValue = 0;
-            }
+            textMarginValue = Math.max(0, textMarginValue || 0);
           }}
         />
       </SettingsItemGroup>
@@ -586,6 +588,7 @@
         step="1"
         min="0"
         bind:value={firstDimensionMargin}
+        on:blur={() => (firstDimensionMargin = Math.max(0, Math.round(firstDimensionMargin || 0)))}
       />
     </SettingsItemGroup>
     <SettingsItemGroup title={verticalMode ? 'Reader Max height' : 'Reader Max width'}>
@@ -600,25 +603,29 @@
         step="1"
         min="0"
         bind:value={secondDimensionMaxValue}
+        on:blur={() =>
+          (secondDimensionMaxValue = Math.max(0, Math.round(secondDimensionMaxValue || 0)))}
       />
     </SettingsItemGroup>
-    <SettingsItemGroup
-      title="Swipe Threshold"
-      tooltip={'Distance which you need to swipe in order trigger a navigation'}
-    >
-      <input
-        type="number"
-        step="1"
-        min="10"
-        class={inputClasses}
-        bind:value={swipeThreshold}
-        on:blur={() => {
-          if (swipeThreshold < 10 || typeof swipeThreshold !== 'number') {
-            swipeThreshold = 10;
-          }
-        }}
-      />
-    </SettingsItemGroup>
+    {#if viewMode === ViewMode.Paginated}
+      <SettingsItemGroup
+        title="Swipe Threshold"
+        tooltip={'Minimum swipe distance in pixels to turn a page in paginated mode'}
+      >
+        <input
+          type="number"
+          step="1"
+          min="10"
+          class={inputClasses}
+          bind:value={swipeThreshold}
+          on:blur={() => {
+            if (swipeThreshold < 10 || typeof swipeThreshold !== 'number') {
+              swipeThreshold = 10;
+            }
+          }}
+        />
+      </SettingsItemGroup>
+    {/if}
     {#if autoBookmark}
       <SettingsItemGroup title="Auto Bookmark Time" tooltip={'Time in s for Auto Bookmark'}>
         <input
@@ -732,8 +739,8 @@
     </SettingsItemGroup>
     {#if wakeLockSupported}
       <SettingsItemGroup
-        title="Enable Screen Lock"
-        tooltip={'When enabled the reader site attempts to request a WakeLock that prevents device screens from dimming or locking'}
+        title="Keep Screen Awake"
+        tooltip="Ask the device to keep the screen awake while the reader is visible."
       >
         <ButtonToggleGroup
           options={optionsForToggle}
@@ -758,7 +765,10 @@
         />
       </SettingsItemGroup>
     {/if}
-    <SettingsItemGroup title="Disable Wheel Navigation">
+    <SettingsItemGroup
+      title="Disable Wheel Navigation"
+      tooltip="Disable wheel page turns and wheel navigation in vertical scrolling mode. Native browser scrolling remains available."
+    >
       <ButtonToggleGroup
         options={optionsForToggle}
         bind:selectedOptionId={disableWheelNavigation}
@@ -870,8 +880,18 @@
         />
       </SettingsItemGroup>
       {#if !verticalMode}
-        <SettingsItemGroup title="Page Columns" tooltip="# of text columns rendered">
-          <input type="number" class={inputClasses} step="1" min="0" bind:value={pageColumns} />
+        <SettingsItemGroup
+          title="Page Columns"
+          tooltip="Number of text columns. Set to 0 to fit columns to the screen."
+        >
+          <input
+            type="number"
+            class={inputClasses}
+            step="1"
+            min="0"
+            bind:value={pageColumns}
+            on:blur={() => (pageColumns = Math.max(0, Math.round(pageColumns || 0)))}
+          />
         </SettingsItemGroup>
       {/if}
     {/if}
@@ -880,7 +900,16 @@
   {:else if activeSettings === 'Data'}
     <SettingsItemGroup title="Persistent storage" tooltip={persistentStorageTooltip}>
       <div class="flex items-center">
-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={persistentStorage} />
+        {#if persistentStorage}
+          <span>Granted</span>
+        {:else}
+          <button class="app-button" disabled={storageRequestPending} on:click={requestStorage}
+            >Request storage</button
+          >
+          {#if storageRequestFailed}
+            <span role="status" class="ml-2">Permission not granted</span>
+          {/if}
+        {/if}
         {#if storageQuota}
           <div class="ml-4">{storageQuota}</div>
         {/if}
@@ -1076,11 +1105,7 @@
           min="0"
           bind:value={trackerAutoStartTime}
           on:blur={() => {
-            const newValue = Number.parseFloat(`${trackerAutoStartTime ?? 0}`);
-
-            if (isNaN(newValue) || newValue < 1) {
-              trackerAutoStartTime = 0;
-            }
+            trackerAutoStartTime = Math.max(0, Math.floor(trackerAutoStartTime || 0));
           }}
         />
       </SettingsItemGroup>
@@ -1093,21 +1118,20 @@
           class={inputClasses}
           step="0.5"
           min="0"
+          max={maxTrackerIdleMinutes}
           bind:value={trackerIdleTimeInMin}
           on:blur={() => {
-            if (!trackerIdleTimeInMin || trackerIdleTimeInMin < 0) {
-              trackerIdleTime = 0;
-            } else if (trackerIdleTimeInMin > 43200) {
-              trackerIdleTime = 900;
-            } else {
-              trackerIdleTime = Math.floor(trackerIdleTimeInMin * 60);
-            }
+            trackerIdleTimeInMin = Math.min(
+              maxTrackerIdleMinutes,
+              Math.max(0, trackerIdleTimeInMin || 0)
+            );
+            trackerIdleTime = Math.round(trackerIdleTimeInMin * 60);
           }}
         />
       </SettingsItemGroup>
       <SettingsItemGroup
         title="Forward Skip Threshold"
-        tooltip={'Amount of positive characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+        tooltip="Trigger the threshold action when you move forward this many characters or more in one tick. Set to 0 to disable."
       >
         <input
           type="number"
@@ -1126,12 +1150,13 @@
       </SettingsItemGroup>
       <SettingsItemGroup
         title="Backward Skip Threshold"
-        tooltip={'Amount of negative characters passed between a tick after which a threshold action is triggered (0 = disabled)'}
+        tooltip="Trigger the threshold action when you move backward this many characters or more in one tick. Set to 0 to disable."
       >
         <input
           type="number"
           class={inputClasses}
           step="1"
+          min="0"
           bind:value={trackerBackwardSkipThreshold}
           on:blur={() => {
             if (trackerBackwardSkipThreshold < 0) {
@@ -1147,7 +1172,7 @@
       {#if trackerForwardSkipThreshold || trackerBackwardSkipThreshold}
         <SettingsItemGroup
           title="Threshold Action"
-          tooltip={`Determines what action will be executed in case a skip threshold was triggered`}
+          tooltip="Ignore skips the character change and keeps timing. Pause Tracker stops tracking until you resume."
         >
           <ButtonToggleGroup
             options={optionsForTrackerSkipThresholdAction}
@@ -1158,7 +1183,7 @@
       {#if trackerAutoPause !== TrackerAutoPause.OFF}
         <SettingsItemGroup
           title="Dictionary Detection"
-          tooltip={`If enabled auto pause is skipped if open yomitan/jpdb-browser-reader was detected - yomitan requires disabled 'Secure Container' settings`}
+          tooltip="When enabled, tracking pauses while a Yomitan, Yomichan or jpdb popup is visible and resumes when it closes. Yomitan’s Secure Container can hide popups from the reader."
         >
           <ButtonToggleGroup
             options={optionsForToggle}

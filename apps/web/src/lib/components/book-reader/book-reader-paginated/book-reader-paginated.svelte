@@ -723,7 +723,7 @@
     pageChange$
       .pipe(debounceTime(autoBookmarkTime * 1000), takeUntil(destroy$))
       .subscribe((isUser) => {
-        if (isUser) {
+        if (autoBookmark && isUser) {
           dispatch('bookmark');
         }
       });

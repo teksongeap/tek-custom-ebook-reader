@@ -78,6 +78,7 @@
     prioritizeReaderStyles$,
     secondDimensionMaxValue$,
     textIndentation$,
+    textMarginMode$,
     textMarginValue$,
     theme$,
     trackerAutostartTime$,
@@ -648,7 +649,7 @@
   }
 
   $: if (showCustomReadingPoint) {
-    pauseTracker();
+    if ($pauseTrackerOnCustomPointChange$) pauseTracker();
 
     pulseElement(customReadingPointRange?.endContainer?.parentElement, 'add', 1);
 
@@ -657,7 +658,7 @@
       .subscribe(() => {
         showCustomReadingPoint = false;
         pulseElement(customReadingPointRange?.endContainer?.parentElement, 'remove', 1);
-        restartTrackerAfterCharacterChangeOrTime(1);
+        if ($pauseTrackerOnCustomPointChange$) restartTrackerAfterCharacterChangeOrTime(1);
       });
   }
 
@@ -890,7 +891,7 @@
 
     try {
       if (diffToComplete) {
-        const [hadError] = await trackerElm.processStatistics(diffToComplete);
+        const [hadError] = await trackerElm.processStatistics(diffToComplete, 0);
 
         if (hadError) {
           throw new Error('Character Update failed');
@@ -2362,7 +2363,7 @@
     fontSize={$fontSize$}
     lineHeight={$lineHeight$}
     textIndentation={$textIndentation$}
-    textMarginValue={$textMarginValue$}
+    textMarginValue={$textMarginMode$ === 'manual' ? $textMarginValue$ : 0}
     hideSpoilerImage={$hideSpoilerImage$}
     hideFurigana={$hideFurigana$}
     furiganaStyle={$furiganaStyle$}
@@ -2549,6 +2550,7 @@
   bind:showRatio={$preferCharacterRatio$}
   expanded={showFooter}
   chromeStyle={readerChromeStyle}
+  footerColor={$customThemes$[$theme$]?.tooltipTextFontColor}
   on:toggle={() => (showFooter = !showFooter)}
 >
   <svelte:fragment slot="tracker">

@@ -247,7 +247,10 @@ test('the tracker separates playback from session details in every state', async
   for (const [paused, seconds, label, text] of [
     [true, 0, 'Start tracking', 'Track'],
     [false, 63, 'Pause tracking', '01:03'],
-    [true, 3601, 'Resume tracking', '01:00:01']
+    [false, 3599, 'Pause tracking', '59:59'],
+    [false, 3600, 'Pause tracking', '01:00:00'],
+    [true, 3601, 'Resume tracking', '01:00:01'],
+    [false, 90061, 'Pause tracking', '25:01:01']
   ] as const) {
     const { html } = controls.default.render({ paused, seconds, frozen: false });
     const dom = new JSDOM(html);
@@ -259,6 +262,82 @@ test('the tracker separates playback from session details in every state', async
     assert.equal(buttons[1].getAttribute('aria-haspopup'), 'dialog');
     dom.window.close();
   }
+});
+
+test('dictionary pauses require detection and auto pause, and last until all popups close', async () => {
+  const { dictionaryVisibility, TrackerAutoPause } = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.ts'
+  );
+  const dom = new JSDOM('<body><iframe class="yomitan-popup" hidden></iframe></body>');
+  const { document, DOMRect } = dom.window;
+  const popup = document.querySelector('iframe')!;
+  const jpdb = document.createElement('div');
+  jpdb.id = 'jpdb-popup';
+  for (const element of [popup, jpdb]) {
+    element.getBoundingClientRect = () => new DOMRect(10, 20, 200, 100);
+  }
+  const states: boolean[] = [];
+  const subscriptions = [
+    [TrackerAutoPause.OFF, true],
+    [TrackerAutoPause.MODERATE, false],
+    [TrackerAutoPause.STRICT, false],
+    [TrackerAutoPause.MODERATE, true],
+    [TrackerAutoPause.STRICT, true]
+  ].map(([mode, enabled], index) =>
+    dictionaryVisibility(document, mode, enabled).subscribe((visible: boolean) => {
+      states[index] = visible;
+    })
+  );
+  const check = async (visible: boolean) => {
+    await Promise.resolve();
+    assert.deepEqual(states, [false, false, false, visible, visible]);
+  };
+  try {
+    await check(false);
+    popup.hidden = false;
+    await check(true);
+    popup.style.visibility = 'hidden';
+    await check(false);
+    const container = document.createElement('div');
+    container.append(jpdb);
+    document.body.append(container);
+    await check(true);
+    jpdb.style.opacity = '0';
+    await check(false);
+    jpdb.style.opacity = '1';
+    popup.style.visibility = 'visible';
+    await check(true);
+    popup.remove();
+    await check(true);
+    container.remove();
+    await check(false);
+    subscriptions.forEach((stop) => stop());
+    document.body.append(popup);
+    await check(false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('tracker distinguishes tab visibility, focus, popup and skip limits', async () => {
+  const { TrackerAutoPause, shouldPauseTracker, reachedSkipThreshold } = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/book-reading-tracker/book-reading-tracker.ts'
+  );
+  const { OFF, MODERATE, STRICT } = TrackerAutoPause;
+  assert.equal(shouldPauseTracker(OFF, true, false, true), false);
+  assert.equal(shouldPauseTracker(MODERATE, false, false, false), false);
+  assert.equal(shouldPauseTracker(STRICT, false, false, false), true);
+  for (const mode of [MODERATE, STRICT]) {
+    assert.equal(shouldPauseTracker(mode, true, true, false), true);
+    assert.equal(shouldPauseTracker(mode, false, true, true), true);
+    assert.equal(shouldPauseTracker(mode, false, true, false), false);
+  }
+  assert.equal(reachedSkipThreshold(-50, 100, 50), true);
+  assert.equal(reachedSkipThreshold(-49, 100, 50), false);
+  assert.equal(reachedSkipThreshold(100, 100, 50), true);
+  assert.equal(reachedSkipThreshold(99, 100, 50), false);
+  assert.equal(reachedSkipThreshold(-5000, 100, 0), false);
+  assert.equal(reachedSkipThreshold(5000, 0, 100), false);
 });
 
 test('tracker distinguishes temporary pauses and avoids instant finish estimates', async () => {

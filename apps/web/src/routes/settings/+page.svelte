@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { tap } from 'rxjs';
   import { afterNavigate } from '$app/navigation';
   import SettingsContent from '$lib/components/settings/settings-content.svelte';
   import SettingsHeader from '$lib/components/settings/settings-header.svelte';
@@ -77,15 +76,18 @@
   import { pagePath } from '$lib/data/env';
   import { storage } from '$lib/data/window/navigator/storage';
   import { formatPageTitle } from '$lib/functions/format-page-title';
-  import { writableSubject } from '$lib/functions/svelte/store';
-  import { reduceToEmptyString } from '$lib/functions/rxjs/reduce-to-empty-string';
 
-  const persistentStorage$ = writableSubject(false);
-  let persistentStorageReactive = false;
+  let persistentStorage = false;
+  let storageRequestPending = false;
+  let storageRequestFailed = false;
 
   onMount(() => {
-    storage.persisted().then(setPersistentStorage);
-
+    storage
+      .persisted()
+      .then((granted) => (persistentStorage = granted))
+      .catch(() => {
+        storageRequestFailed = true;
+      });
     setStorageQuota();
   });
 
@@ -105,23 +107,17 @@
     }
   });
 
-  const setPersistentStorage$ = persistentStorage$.pipe(
-    tap((value) => {
-      if (!persistentStorageReactive) return;
-      if (!value) {
-        setPersistentStorage(true);
-        return;
-      }
-
-      storage.persist().then(setPersistentStorage).finally(setStorageQuota);
-    }),
-    reduceToEmptyString()
-  );
-
-  function setPersistentStorage(value: boolean) {
-    persistentStorageReactive = false;
-    persistentStorage$.next(value);
-    persistentStorageReactive = true;
+  async function requestStorage() {
+    storageRequestPending = true;
+    try {
+      persistentStorage = await storage.persist();
+      storageRequestFailed = !persistentStorage;
+      setStorageQuota();
+    } catch {
+      storageRequestFailed = true;
+    } finally {
+      storageRequestPending = false;
+    }
   }
 
   function setStorageQuota() {
@@ -193,7 +189,10 @@
       bind:enableTapEdgeToFlip={$enableTapEdgeToFlip$}
       bind:pageColumns={$pageColumns$}
       bind:paginationTransitionMode={$paginationTransitionMode$}
-      bind:persistentStorage={$persistentStorage$}
+      {persistentStorage}
+      {storageRequestPending}
+      {storageRequestFailed}
+      {requestStorage}
       bind:confirmClose={$confirmClose$}
       bind:manualBookmark={$manualBookmark$}
       bind:autoBookmark={$autoBookmark$}
@@ -226,4 +225,3 @@
     />
   </div>
 </div>
-{$setPersistentStorage$ ?? ''}

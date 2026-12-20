@@ -38,7 +38,7 @@
       ),
       max
     );
-    setToValue(Math.round(currentPercentage / progressStep) * progressStep);
+    presetValue = Math.round(currentPercentage / progressStep) * progressStep;
   });
 </script>
 

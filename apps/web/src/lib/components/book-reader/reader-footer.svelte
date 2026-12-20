@@ -15,6 +15,7 @@
   export let showRatio = false;
   export let expanded = true;
   export let chromeStyle = '';
+  export let footerColor: string | undefined = undefined;
 
   const dispatch = createEventDispatcher<{ toggle: void }>();
   let trackWidth = 0;
@@ -55,6 +56,7 @@
     class="reader-footer"
     class:reader-footer--empty={!bookCharCount}
     style={chromeStyle}
+    style:--reader-footer-color={footerColor}
     transition:fly|local={{ y: 300, easing: quintInOut }}
   >
     <div class="reader-footer-controls reader-footer-start">

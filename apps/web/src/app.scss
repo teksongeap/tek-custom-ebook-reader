@@ -398,7 +398,10 @@
     padding: 0 var(--reader-chrome-gutter) env(safe-area-inset-bottom);
     border-top: 1px solid var(--reader-chrome-border);
     background: var(--reader-chrome-bg);
-    color: color-mix(in srgb, var(--reader-page-text) 82%, var(--reader-page-bg));
+    color: var(
+      --reader-footer-color,
+      color-mix(in srgb, var(--reader-page-text) 82%, var(--reader-page-bg))
+    );
     font-size: var(--reader-ui-small-font-size);
     line-height: 1.4;
     writing-mode: horizontal-tb;
@@ -473,7 +476,7 @@
     justify-items: end;
     min-width: 2.75rem;
     min-height: 2.75rem;
-    color: var(--reader-page-text);
+    color: var(--reader-footer-color, var(--reader-page-text));
     line-height: 1.25;
     font-variant-numeric: tabular-nums;
   }
