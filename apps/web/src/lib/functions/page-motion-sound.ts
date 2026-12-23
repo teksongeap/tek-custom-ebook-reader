@@ -8,6 +8,8 @@ import { gatherLandingTime, getPageSoundVoices, type PageSoundStyle } from './pa
 import { createVoice, type SoundPoint } from './sound-voice.ts';
 
 export interface PageMotionSound {
+  /** Retarget an in-flight page sound without layering another full cue. */
+  advance?(): void;
   update(progress: number, speed: number, direction: 1 | -1, remainingSeconds?: number): void;
   finish(): void;
   cancel(): void;

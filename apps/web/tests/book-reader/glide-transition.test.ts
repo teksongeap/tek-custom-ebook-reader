@@ -344,6 +344,27 @@ test('rapid flips cue each skipped landing while preserving the glide sound', (t
   assert.equal(state.frames.size, 0);
 });
 
+test('a carousel advances in place when a second flip retargets the glide', (t) => {
+  const state = setup(t);
+  let advances = 0;
+  let finishes = 0;
+  t.mock.method(sounds, 'play', () => assert.fail('no extra clip on retarget'));
+  t.mock.method(sounds, 'beginPageMotion', () => ({
+    advance: () => advances++,
+    update() {},
+    finish: () => finishes++,
+    cancel() {}
+  }));
+  state.manager.nextPage();
+  state.step(80);
+  state.manager.nextPage();
+  state.step(100);
+  state.manager.prevPage();
+  assert.equal(advances, 2);
+  state.step(1000);
+  assert.equal(finishes, 1);
+});
+
 test('a normal chapter handoff releases the running sound so the next transition can continue it', (t) => {
   const sound = observeSound(t);
   const state = setup(t, false, false, 0, false, ['section', 'next-section']);

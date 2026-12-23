@@ -372,14 +372,16 @@ export class PageManagerPaginated implements PageManager {
       return;
     }
 
-    // A quick flip skips the previous landing. Give it a cue while the glide continues.
+    // Retarget the current sound when possible so skipped pages never land.
     if (
       isUser &&
       this.animationIsUser &&
       this.animationFrame !== undefined &&
       pos !== this.animationTargetPos
     ) {
-      soundDesign.play('page');
+      this.animationSound ??= soundDesign.beginPageMotion();
+      if (this.animationSound.advance) this.animationSound.advance();
+      else soundDesign.play('page');
     }
     this.animationTargetPos = pos;
     this.animationIsUser = isUser;

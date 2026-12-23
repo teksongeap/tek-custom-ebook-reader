@@ -6,7 +6,7 @@
 
 import { notes, strike, voice, type SoundVoice } from './sound-voice.ts';
 
-export type PageSoundStyle = 'gather' | 'current' | 'ribbon' | 'fold' | 'scan';
+export type PageSoundStyle = 'gather' | 'current' | 'ribbon' | 'fold' | 'scan' | 'reel';
 
 export const defaultPageSoundStyle: PageSoundStyle = 'fold';
 
@@ -20,7 +20,9 @@ export const pageSoundOptions: { id: PageSoundStyle; label: string; description:
     description: 'A gentle swell that settles on a low note'
   },
   { id: 'ribbon', label: 'C · Ribbon', description: 'Two tones gliding across the stereo field' },
-  { id: 'scan', label: 'D · Scan', description: 'Four overlapping notes rising in sequence' }
+  { id: 'scan', label: 'D · Scan', description: 'Four overlapping notes rising in sequence' },
+  // Keep the saved preference when upgrading from Reel.
+  { id: 'reel', label: 'E · Carousel', description: 'A slide projector advances with a soft click' }
 ];
 
 export function normalizePageSoundStyle(value: unknown): PageSoundStyle {
@@ -33,6 +35,8 @@ const { D4: root, Fs4: third, A4: fifth, D5: octave } = notes;
 /** Instant turns and animation-driven turns share the same curves. */
 export function getPageSoundVoices(style: PageSoundStyle): SoundVoice[] {
   switch (style) {
+    case 'reel':
+      return []; // Carousel plays a sampled slide change.
     case 'current':
     case 'gather':
       return [

@@ -16,6 +16,7 @@ import {
   type PageMotionSound
 } from './page-motion-sound.ts';
 import { getShelfSoundVoices } from './collapse-sound.ts';
+import { createCarouselMotion, loadCarouselBuffer, type CarouselMotion } from './carousel-sound.ts';
 import { interfaceSounds } from './interface-sounds.ts';
 import { createVoice, type SoundPoint } from './sound-voice.ts';
 
@@ -84,11 +85,13 @@ export class SoundEngine {
   private resuming: Promise<void> | undefined;
   private generation = 0;
   private disposed = false;
+  private instantCarousel?: CarouselMotion;
   private pageMotions = new Set<PageMotionSound>();
 
   constructor(
     private createContext: () => AudioContext | undefined,
-    private isVisible: () => boolean = () => true
+    private isVisible: () => boolean = () => true,
+    private loadCarousel = loadCarouselBuffer
   ) {}
 
   configure(
@@ -203,7 +206,12 @@ export class SoundEngine {
       this.lastPriority = priority[next.cue];
       this.lastCue = next.cue;
       try {
-        this.render(next.cue, now + 0.005, next.pageStyle);
+        if (next.cue === 'page' && next.pageStyle === 'reel') {
+          this.instantCarousel ??= this.startCarousel(true);
+          this.instantCarousel.advance();
+        } else {
+          this.render(next.cue, now + 0.005, next.pageStyle);
+        }
       } catch (_) {
         // A device disconnect or browser interruption should remain silent.
         this.stop();
@@ -229,6 +237,7 @@ export class SoundEngine {
     )
       return silentPageMotion;
     for (const previous of this.pageMotions) previous.cancel();
+    if (pageStyle === 'reel') return this.startCarousel(false);
     let motion: PageMotionSound = silentPageMotion;
     motion = createPageMotionSound(
       this.context,
@@ -239,6 +248,23 @@ export class SoundEngine {
     );
     if (motion !== silentPageMotion) this.pageMotions.add(motion);
     return motion;
+  }
+
+  private startCarousel(instant: boolean) {
+    const context = this.context!;
+    const carousel = createCarouselMotion(
+      context,
+      this.master!,
+      this.loadCarousel(context),
+      () => this.enabled && !!this.volume && this.pageTurns && this.isVisible(),
+      () => {
+        this.pageMotions.delete(carousel);
+        if (this.instantCarousel === carousel) this.instantCarousel = undefined;
+      },
+      instant
+    );
+    this.pageMotions.add(carousel);
+    return carousel;
   }
 
   beginShelfMotion(cue: 'collapse' | 'expand', duration: number) {

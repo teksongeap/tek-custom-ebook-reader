@@ -9,11 +9,7 @@ import { test } from 'node:test';
 import { SoundEngine, type SoundCue } from '../../src/lib/functions/sound-engine.ts';
 import { interfaceSounds } from '../../src/lib/functions/interface-sounds.ts';
 import { getShelfSoundVoices } from '../../src/lib/functions/collapse-sound.ts';
-import {
-  getPageSoundVoices,
-  pageSoundOptions,
-  type PageSoundStyle
-} from '../../src/lib/functions/page-sounds.ts';
+import { getPageSoundVoices, pageSoundOptions } from '../../src/lib/functions/page-sounds.ts';
 
 const flush = async () => {
   await Promise.resolve();
@@ -120,6 +116,7 @@ function fixture(initialState = 'running') {
       return imaginary;
     },
     createOscillator: source,
+    createBufferSource: source,
     createStereoPanner: () => {
       const panner = {
         pan: parameter(),
@@ -138,7 +135,8 @@ function fixture(initialState = 'running') {
       created += 1;
       return context as unknown as AudioContext;
     },
-    () => visible
+    () => visible,
+    async () => ({ duration: 0.48 }) as AudioBuffer
   );
   return {
     engine,
@@ -340,8 +338,89 @@ test('auditioning a page sample does not replace the configured reading sound', 
   assert.equal(f.sources.length, 6, 'reading still uses the two-voice Fold sound');
 });
 
+test('rapid Carousel turns interrupt each skipped slide before the seating click', async () => {
+  const f = fixture();
+  f.engine.configure(true, 0.4, true, 'reel');
+  f.engine.unlock();
+  for (const gap of [0, 0.33, 0.09, 0.05, 0.31]) {
+    f.context.currentTime += gap;
+    f.engine.play('page');
+    await flush();
+  }
+  assert.equal(f.sources.length, 5);
+  for (const source of f.sources.slice(0, -1)) {
+    assert.ok(source.stops.at(-1)! - source.starts[0] < 0.35);
+    source.onended?.();
+    assert.ok(source.disconnected);
+  }
+  const last = f.sources.at(-1)!;
+  assert.equal(last.stops.at(-1), last.starts[0] + 0.48);
+  f.advance();
+  assert.ok(last.disconnected);
+});
+
+test('Carousel coalesces skipped slides while the sample is loading', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  const motion = f.engine.beginPageMotion('reel');
+  assert.ok(motion.advance);
+  motion.update(0.1, 2, 1);
+  motion.advance();
+  motion.advance();
+  await flush();
+  assert.equal(f.sources.length, 1);
+  motion.cancel();
+});
+
+test('Carousel plays once per glide target, including reversals, without replaying at finish', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  const motion = f.engine.beginPageMotion('reel');
+  assert.ok(motion.advance);
+  motion.update(0, 0, 1);
+  await flush();
+  assert.equal(f.sources.length, 0);
+  motion.update(0.1, 2, 1);
+  await flush();
+  motion.update(0.5, 4, 1);
+  await flush();
+  assert.equal(f.sources.length, 1);
+  f.context.currentTime = 0.12;
+  motion.advance();
+  motion.update(0.6, -3, -1);
+  await flush();
+  assert.equal(f.sources.length, 2);
+  assert.equal(f.sources[0].stops.at(-1), 0.12 + 0.005);
+  motion.finish();
+  motion.finish();
+  motion.advance();
+  await flush();
+  assert.equal(f.sources.length, 2);
+  assert.equal(f.sources[1].stops.length, 1);
+});
+
+test('Carousel drops queued advances when cancelled and stops on mute or hiding', async () => {
+  for (const end of ['cancel', 'mute', 'hidden']) {
+    const f = fixture();
+    f.engine.unlock();
+    const motion = f.engine.beginPageMotion('reel');
+    motion.update(0.1, 2, 1);
+    if (end === 'cancel') motion.cancel();
+    await flush();
+    if (end === 'mute') f.engine.configure(true, 0.4, false);
+    if (end === 'hidden') f.hide();
+    motion.update(0.3, 3, 1);
+    motion.finish();
+    await flush();
+    assert.equal(f.sources.length, end === 'cancel' ? 0 : 1);
+    assert.ok(f.sources.every((source) => source.stops.at(-1)! <= 0.005));
+    f.advance();
+    assert.ok(f.sources.every((node) => node.disconnected));
+  }
+});
+
 test('every page sample respects mute and releases its audio and stereo nodes', async () => {
-  for (const style of ['gather', 'ribbon', 'fold', 'scan'] as PageSoundStyle[]) {
+  for (const { id: style } of pageSoundOptions) {
     const f = fixture();
     f.engine.unlock();
     f.engine.play('page', style);
