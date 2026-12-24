@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import { browser } from '$app/environment';
   import { createEventDispatcher, onDestroy, onMount, tick } from 'svelte';
   import Fa from 'svelte-fa';
@@ -277,7 +278,7 @@
     </div>
   {/if}
 
-  <div class="book-search-panel-list" bind:this={searchResultsListEl}>
+  <div class="book-search-panel-list" use:menuScroll bind:this={searchResultsListEl}>
     {#if searchResults.length}
       {#each visibleSearchResults as result (result.id)}
         {@const excerpt = getReaderSearchExcerpt(result)}
@@ -524,8 +525,6 @@
   .book-search-panel-list {
     min-height: 0;
     flex: 1;
-    overflow: auto;
-    overscroll-behavior: contain;
     padding: 0.75rem;
   }
 

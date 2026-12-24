@@ -80,6 +80,34 @@ export class PageManagerPaginated implements PageManager {
     });
   }
 
+  // Geometry changes do not invalidate the book's section index or progress map.
+  updateLayout(width: number, height: number, columns: number, vertical: boolean, bleed: number) {
+    if (
+      this.width === width &&
+      this.height === height &&
+      this.columnCount === columns &&
+      this.verticalMode === vertical &&
+      this.pageBleed === bleed
+    )
+      return;
+    this.cancelAnimation();
+    this.clearContentTransform();
+    this.clearTrailingBlankSpace();
+    this.width = width;
+    this.height = height;
+    this.columnCount = columns;
+    this.verticalMode = vertical;
+    this.pageBleed = bleed;
+  }
+
+  resetForMeasurement() {
+    this.cancelAnimation();
+    this.clearContentTransform();
+    this.clearTrailingBlankSpace();
+    this.virtualScrollPos$.next(0);
+    this.scrollEl.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  }
+
   nextPage() {
     this.flipPage(1);
   }
@@ -615,14 +643,12 @@ export class PageManagerPaginated implements PageManager {
   private updateSectionData(ref: string, progress: number, emit = true) {
     if (!ref || !this.sectionData.has(ref)) return;
 
-    const sections = [...this.sectionData.values()];
     const currentReference = this.sectionIds[this.sectionIndex$.getValue()];
     let currentRefSeen = false;
 
-    sections.forEach((section) => {
-      const entry = this.sectionData.get(section.reference) as SectionWithProgress;
-      const isCurrentRef = section.reference === ref;
-      entry.isCurrent = section.reference === currentReference;
+    for (const entry of this.sectionData.values()) {
+      const isCurrentRef = entry.reference === ref;
+      entry.isCurrent = entry.reference === currentReference;
 
       if (isCurrentRef) {
         entry.progress = progress;
@@ -635,8 +661,7 @@ export class PageManagerPaginated implements PageManager {
       if (!currentRefSeen && isCurrentRef) {
         currentRefSeen = true;
       }
-      this.sectionData.set(section.reference, entry);
-    });
+    }
 
     if (emit) {
       sectionProgress$.next(this.sectionData);

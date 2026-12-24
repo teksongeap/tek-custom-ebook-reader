@@ -374,6 +374,7 @@ test('tracker distinguishes temporary pauses and avoids instant finish estimates
 test('the header uses an icon-only collapse control with the same caret styling as the footer', () => {
   const { html } = renderReaderHeader({
     bookTitle: 'A book to read',
+    appearanceReady: true,
     hasChapterData: true,
     hasText: true,
     showFullscreenButton: true,
@@ -390,6 +391,10 @@ test('the header uses an icon-only collapse control with the same caret styling 
   assert.doesNotMatch(html, />Hide<\/span>/);
   const dom = new JSDOM(html);
   try {
+    const appearance = dom.window.document.querySelector('button[aria-label="Appearance"]')!;
+    assert.equal(appearance.getAttribute('aria-haspopup'), 'dialog');
+    assert.equal(appearance.hasAttribute('disabled'), false);
+    assert.equal(getControlSound(appearance), undefined);
     for (const label of [
       'Back to library',
       'Reader settings',
@@ -406,6 +411,251 @@ test('the header uses an icon-only collapse control with the same caret styling 
     }
   } finally {
     dom.window.close();
+  }
+});
+
+test('Appearance keeps exact dimensions, both font groups and advanced typography available', async () => {
+  const panel = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/reader-appearance.svelte'
+  );
+  const { html } = panel.default.render({ dimensions: { margin: 37, length: 640 }, lineAxis: 800 });
+  const dom = new JSDOM(html);
+  try {
+    const dialog = dom.window.document.querySelector('dialog[aria-label="Appearance"]')!;
+    assert.equal(dialog.querySelector('#reader-margin')?.getAttribute('value'), '37');
+    assert.equal(dialog.querySelector('#reader-length')?.getAttribute('value'), '80');
+    assert.equal(dialog.querySelectorAll('[aria-label="Margin presets"] button').length, 3);
+    assert.match(dialog.textContent!, /Noto Serif JP/);
+    assert.match(dialog.textContent!, /Noto Sans JP/);
+    assert.equal(dialog.querySelectorAll('[role="combobox"][id$="-font"]').length, 2);
+    assert.ok(dialog.querySelector('#reader-spacing[role="combobox"][aria-expanded="false"]'));
+    assert.equal(dialog.querySelectorAll('[role="option"]').length, 0);
+    assert.match(dialog.textContent!, /Prioritize reader styles/);
+    assert.match(dialog.textContent!, /All settings/);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Settings share both font groups and the selected custom theme with the reader', async () => {
+  const { default: appearance } = await server.ssrLoadModule(
+    '/src/lib/components/settings/settings-appearance.svelte'
+  );
+  const { customThemes$, theme$, fontFamilyGroupOne$, fontSize$ } =
+    await server.ssrLoadModule('/src/lib/data/store.ts');
+  const stores = [customThemes$, theme$, fontFamilyGroupOne$, fontSize$];
+  const saved = stores.map((store) => store.getValue());
+  try {
+    customThemes$.next({
+      Emerald: {
+        backgroundColor: '#002724',
+        fontColor: '#dfe8e8',
+        selectionBackgroundColor: '#22a882'
+      }
+    });
+    theme$.next('Emerald');
+    fontFamilyGroupOne$.next('Klee One');
+    fontSize$.next(22);
+    const dom = new JSDOM(appearance.render().html);
+    try {
+      const { document } = dom.window;
+      const sample = document.querySelector('.passage[lang="ja"]')!;
+      assert.match(sample.getAttribute('style')!, /Klee One/);
+      assert.match(sample.getAttribute('style')!, /22px/);
+      assert.equal(
+        document.querySelector('button[aria-label="Emerald theme"]')?.getAttribute('aria-pressed'),
+        'true'
+      );
+      assert.ok(document.querySelector('button[aria-label="Edit Emerald"]'));
+      const selectors = document.querySelectorAll('[role="combobox"][id$="-font"]');
+      assert.equal(selectors.length, 2);
+      assert.match(selectors[0].textContent!, /Klee One/);
+      assert.match(selectors[1].textContent!, /Noto Sans JP/);
+      assert.equal(document.querySelectorAll('[role="listbox"]').length, 0);
+      assert.equal(document.querySelectorAll('input[type="number"],input[type="range"]').length, 0);
+      assert.equal(theme$.getValue(), 'Emerald');
+      assert.equal(fontFamilyGroupOne$.getValue(), 'Klee One');
+    } finally {
+      dom.window.close();
+    }
+  } finally {
+    stores.forEach((store, index) => store.next(saved[index]));
+  }
+});
+
+test('Sample language updates the passage and theme preview and falls back for unknown values', async () => {
+  const { sampleLanguage } = await server.ssrLoadModule('/src/lib/data/font-sample.ts');
+  const { default: samples } = await server.ssrLoadModule('/src/lib/data/font-samples.json');
+  const { default: appearance } = await server.ssrLoadModule(
+    '/src/lib/components/settings/settings-appearance.svelte'
+  );
+  const { default: preview } = await server.ssrLoadModule(
+    '/src/lib/components/settings/settings-reading-sample.svelte'
+  );
+  const { availableThemes } = await server.ssrLoadModule('/src/lib/data/theme-option.ts');
+  const { default: reader } = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/reader-appearance.svelte'
+  );
+  const saved = sampleLanguage.getValue();
+  try {
+    for (const sample of samples) {
+      sampleLanguage.next(sample.value);
+      const settings = JSDOM.fragment(appearance.render().html);
+      const panel = JSDOM.fragment(
+        reader.render({ dimensions: { margin: 10, length: 600 }, lineAxis: 800 }).html
+      );
+      for (const view of [settings, panel]) {
+        const swatch = view.querySelector('[aria-label="Theme"] button [lang]');
+        assert.equal(swatch?.getAttribute('lang'), sample.value);
+        assert.equal(swatch?.textContent, sample.swatch);
+      }
+      const language = settings.querySelector('#font-sample-language');
+      assert.ok(language?.textContent?.trim().startsWith(sample.label));
+      assert.equal(settings.querySelector('.passage')?.getAttribute('lang'), sample.value);
+      assert.equal(
+        settings.querySelector('.passage')?.textContent?.trim(),
+        sample.opening + sample.closing
+      );
+      const editor = JSDOM.fragment(
+        preview.render({ theme: availableThemes.get('light-theme'), editing: true }).html
+      );
+      assert.equal(editor.querySelector('.passage')?.textContent?.trim(), sample.opening);
+      assert.equal(editor.querySelector('.passage span')?.textContent, sample.highlight);
+    }
+    sampleLanguage.next('unknown');
+    assert.ok(JSDOM.fragment(appearance.render().html).querySelector('.passage[lang="ja"]'));
+  } finally {
+    sampleLanguage.next(saved);
+  }
+});
+
+test('Font previews distinguish missing letters from partial coverage in the actual passage', async () => {
+  const { checkFontCoverage } = await server.ssrLoadModule('/src/lib/functions/font-coverage.ts');
+  const { default: samples } = await server.ssrLoadModule('/src/lib/data/font-samples.json');
+  const sample = (language: string) =>
+    samples.find(({ value }: { value: string }) => value === language);
+  const name = 'Noto Serif JP';
+  assert.equal(checkFontCoverage(name, sample('ja'), 'primary'), 'full');
+  assert.equal(checkFontCoverage(name, sample('en'), 'secondary'), 'full');
+  // A supported period and chapter number do not establish Hangul support.
+  assert.equal(checkFontCoverage(name, sample('ko'), 'secondary'), 'fallback');
+  assert.equal(checkFontCoverage(name, sample('ko'), 'primary'), 'fallback');
+  assert.equal(checkFontCoverage(name, sample('zh-Hans'), 'primary'), 'partial');
+  assert.equal(checkFontCoverage(name, sample('zh-Hant'), 'primary'), 'full');
+  assert.equal(checkFontCoverage(name, { ...sample('en'), swatch: '가' }, 'primary'), 'partial');
+  assert.equal(checkFontCoverage(name, { ...sample('en'), swatch: '가' }, 'secondary'), 'full');
+  assert.equal(checkFontCoverage('Unregistered Font', sample('en'), 'primary'), 'unknown');
+});
+
+test('Settings and Aa explain fallback on the selected font and clear the warning when supported', async () => {
+  const { sampleLanguage } = await server.ssrLoadModule('/src/lib/data/font-sample.ts');
+  const { default: picker } = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/reader-font-select.svelte'
+  );
+  const saved = sampleLanguage.getValue();
+  try {
+    for (const compact of [true, false]) {
+      const renderPicker = () =>
+        JSDOM.fragment(picker.render({ compact, value: 'Noto Serif JP' }).html);
+      sampleLanguage.next('ko');
+      const fragment = renderPicker();
+      const description = fragment
+        .querySelector('[role="combobox"]')!
+        .getAttribute('aria-describedby')!;
+      assert.match(
+        fragment.getElementById(description)!.textContent!,
+        /Fallback font used for Korean/
+      );
+      sampleLanguage.next('zh-Hans');
+      assert.match(renderPicker().textContent!, /Some Chinese .* characters use a fallback font/);
+      sampleLanguage.next('ja');
+      assert.equal(renderPicker().querySelector('[role="status"]'), null);
+    }
+  } finally {
+    sampleLanguage.next(saved);
+  }
+});
+
+test('Font pickers preserve installed font names and defer the menu until opened', async () => {
+  const picker = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/reader-font-select.svelte'
+  );
+  for (const compact of [false, true]) {
+    for (const secondary of [false, true]) {
+      const value = 'My System Font';
+      const dom = new JSDOM(picker.default.render({ compact, secondary, value }).html);
+      try {
+        const { document } = dom.window;
+        const trigger = document.querySelector('[role="combobox"]')!;
+        assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+        assert.equal(trigger.getAttribute('aria-haspopup'), 'listbox');
+        assert.equal(document.querySelector('label')?.htmlFor, trigger.id);
+        assert.equal(document.querySelector('input')?.value, value);
+        assert.equal(document.querySelector('[role="option"]'), null);
+      } finally {
+        dom.window.close();
+      }
+    }
+  }
+});
+
+test('The theme editor starts from a theme and exposes all seven color and opacity pairs', async () => {
+  const editor = await server.ssrLoadModule(
+    '/src/lib/components/settings/settings-custom-theme.svelte'
+  );
+  const dom = new JSDOM(editor.default.render({ selectedTheme: '' }).html);
+  try {
+    const { document } = dom.window;
+    assert.match(document.querySelector('#theme-base[role="combobox"]')!.textContent!, /Light/);
+    assert.equal(document.querySelectorAll('input[type="color"]').length, 7);
+    const hex = document.querySelector<HTMLInputElement>('[aria-label="Text hex"]')!;
+    assert.equal(hex.checkValidity(), true);
+    hex.value = 'ABCDEF';
+    assert.equal(hex.checkValidity(), true);
+    hex.value = '#12Z456';
+    assert.equal(hex.checkValidity(), false);
+    assert.equal(document.querySelectorAll('input[aria-label$=" opacity"]').length, 7);
+    assert.equal(document.querySelectorAll('details input[type="color"]').length, 5);
+    assert.ok(document.querySelector('button[type="submit"]')?.hasAttribute('disabled'));
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('Reader settings include themes and fonts while layout stays in the reader', async () => {
+  const settings = await server.ssrLoadModule(
+    '/src/lib/components/settings/settings-content.svelte'
+  );
+  for (const viewMode of ['paginated', 'continuous']) {
+    const { html } = settings.default.render({ activeSettings: 'Reader', viewMode });
+    const dom = new JSDOM(html);
+    try {
+      const { document } = dom.window;
+      const labels = Array.from(document.querySelectorAll('h2'), (el) => el.textContent?.trim());
+      assert.match(document.body.textContent!, /New theme/);
+      assert.ok(labels.includes('Theme'));
+      assert.ok(labels.includes('Fonts'));
+      assert.ok(labels.includes('Manual Bookmark'));
+      assert.equal(labels.includes('Pagination style'), viewMode === 'paginated');
+      assert.equal(labels.includes('Custom Reading Point'), viewMode === 'continuous');
+      for (const label of [
+        'Font family (Group 1)',
+        'Font family (Group 2)',
+        'Font size',
+        'Line Height',
+        'Paragraph Margin Mode',
+        'Reader Max width',
+        'View mode',
+        'Writing mode',
+        'Page Columns',
+        'Enable Text Justification',
+        'Prioritize Reader Styles'
+      ]) {
+        assert.ok(!labels.includes(label), label);
+      }
+    } finally {
+      dom.window.close();
+    }
   }
 });
 

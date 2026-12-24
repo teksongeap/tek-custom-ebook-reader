@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
+  import AppSelect from '$lib/components/app-select.svelte';
   import { createEventDispatcher, tick } from 'svelte';
   import { soundDesign } from '$lib/data/sound-design';
   import Fa from 'svelte-fa';
@@ -343,12 +345,8 @@
     }
   }
 
-  function setAnnotationSortMode(event: Event) {
-    if (!(event.currentTarget instanceof HTMLSelectElement)) {
-      return;
-    }
-
-    $lastAnnotationSortMode$ = getAnnotationSortMode(event.currentTarget.value);
+  function setAnnotationSortMode(event: CustomEvent<string>) {
+    $lastAnnotationSortMode$ = getAnnotationSortMode(event.detail);
     resetAnnotationPage();
   }
 
@@ -359,22 +357,14 @@
     resetAnnotationPage();
   }
 
-  function setAnnotationColorFilter(event: Event) {
-    if (!(event.currentTarget instanceof HTMLSelectElement)) {
-      return;
-    }
-
-    const nextColor = event.currentTarget.value;
+  function setAnnotationColorFilter(event: CustomEvent<string>) {
+    const nextColor = event.detail;
     selectedAnnotationColor = isAnnotationColor(nextColor) ? nextColor : 'all';
     resetAnnotationPage();
   }
 
-  function setAnnotationSectionFilter(event: Event) {
-    if (!(event.currentTarget instanceof HTMLSelectElement)) {
-      return;
-    }
-
-    const nextSection = event.currentTarget.value;
+  function setAnnotationSectionFilter(event: CustomEvent<string>) {
+    const nextSection = event.detail;
     selectedAnnotationSection = annotationSectionOptions.some(
       (sectionOption) => sectionOption.id === nextSection
     )
@@ -631,37 +621,40 @@
         </button>
       {/if}
     </div>
-    <label class="annotations-panel-filter annotations-panel-section-filter">
+    <label
+      for="annotations-section"
+      class="annotations-panel-filter annotations-panel-section-filter"
+    >
       <span class="annotations-panel-control-icon" aria-hidden="true">
         <Fa icon={faBookOpen} />
       </span>
-      <select
+      <AppSelect
+        id="annotations-section"
+        size="embedded"
+        label="Filter annotations by section"
         value={selectedAnnotationSection}
-        aria-label="Filter annotations by section"
         on:change={setAnnotationSectionFilter}
-        on:keydown|stopPropagation={() => {}}
-      >
-        <option value="all">All sections</option>
-        {#each annotationSectionOptions as sectionOption (sectionOption.id)}
-          <option value={sectionOption.id}>{sectionOption.label}</option>
-        {/each}
-      </select>
+        options={[
+          { value: 'all', label: 'All sections' },
+          ...annotationSectionOptions.map(({ id, label }) => ({ value: id, label }))
+        ]}
+      />
     </label>
-    <label class="annotations-panel-filter">
+    <label for="annotations-color" class="annotations-panel-filter">
       <span class="annotations-panel-control-icon" aria-hidden="true">
         <Fa icon={faFilter} />
       </span>
-      <select
+      <AppSelect
+        id="annotations-color"
+        size="embedded"
+        label="Filter annotations by color"
         value={selectedAnnotationColor}
-        aria-label="Filter annotations by color"
         on:change={setAnnotationColorFilter}
-        on:keydown|stopPropagation={() => {}}
-      >
-        <option value="all">All colors</option>
-        {#each annotationColorOptions as colorOption (colorOption.id)}
-          <option value={colorOption.id}>{colorOption.label}</option>
-        {/each}
-      </select>
+        options={[
+          { value: 'all', label: 'All colors' },
+          ...annotationColorOptions.map(({ id, label }) => ({ value: id, label }))
+        ]}
+      />
     </label>
     <div class="annotations-panel-sort">
       <button
@@ -680,22 +673,21 @@
             : faArrowDownWideShort}
         />
       </button>
-      <select
+      <AppSelect
+        id="annotations-sort"
+        size="embedded"
+        label="Sort annotations"
         value={activeSortMode}
-        aria-label="Sort annotations"
         on:change={setAnnotationSortMode}
-        on:keydown|stopPropagation={() => {}}
-      >
-        {#each annotationSortOptions as sortOption (sortOption.id)}
-          <option value={sortOption.id}>
-            {getAnnotationSortLabel(sortOption.id, activeSortDirection)}
-          </option>
-        {/each}
-      </select>
+        options={annotationSortOptions.map(({ id }) => ({
+          value: id,
+          label: getAnnotationSortLabel(id, activeSortDirection)
+        }))}
+      />
     </div>
   </div>
 
-  <div class="annotations-panel-list" bind:this={annotationsListEl}>
+  <div class="annotations-panel-list" use:menuScroll bind:this={annotationsListEl}>
     {#if sortedAnnotations.length}
       {#each visibleAnnotations as annotation (annotation.id)}
         {@const chapterLabel = getChapterLabel(annotation)}
@@ -997,9 +989,7 @@
     font-size: var(--reader-ui-small-font-size);
   }
 
-  .annotations-panel-search input,
-  .annotations-panel-filter select,
-  .annotations-panel-sort select {
+  .annotations-panel-search input {
     min-width: 0;
     flex: 1;
     border: 0;
@@ -1011,9 +1001,7 @@
     outline: none;
   }
 
-  .annotations-panel-search input:focus,
-  .annotations-panel-filter select:focus,
-  .annotations-panel-sort select:focus {
+  .annotations-panel-search input:focus {
     border: 0;
     outline: none;
     box-shadow: none;
@@ -1025,17 +1013,6 @@
 
   .annotations-panel-search input::-webkit-search-cancel-button {
     display: none;
-  }
-
-  .annotations-panel-filter select,
-  .annotations-panel-sort select {
-    cursor: pointer;
-  }
-
-  .annotations-panel-filter option,
-  .annotations-panel-sort option {
-    background-color: var(--reader-page-bg);
-    color: var(--reader-page-text);
   }
 
   .annotations-panel-search-clear,
@@ -1074,8 +1051,6 @@
   .annotations-panel-list {
     min-height: 0;
     flex: 1;
-    overflow: auto;
-    overscroll-behavior: contain;
     scrollbar-gutter: stable;
     padding: 0.75rem;
   }

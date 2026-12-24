@@ -21,12 +21,6 @@ export interface ThemeOption {
   tooltipTextFontColor: string;
 }
 
-export interface CustomThemeValue {
-  hexExpression: string;
-  alphaValue: number;
-  rgbaExpression: string;
-}
-
 function updateHintFuriganaFontColor(theme: Record<keyof ThemeOption, ColorObject>) {
   return {
     ...theme,
@@ -188,3 +182,9 @@ export const availableThemes = new Map(
     themeObjValueToStringValue(value)
   ])
 );
+
+export function themeLabel(id: string) {
+  return availableThemes.has(id)
+    ? id.replace(/-theme$/, '').replace(/^./, (letter) => letter.toUpperCase())
+    : id;
+}

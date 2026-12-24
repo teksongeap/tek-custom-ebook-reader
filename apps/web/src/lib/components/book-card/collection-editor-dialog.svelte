@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppSelect from '$lib/components/app-select.svelte';
   import { createEventDispatcher, tick } from 'svelte';
   import { faCheck, faMinus, faXmark } from '@fortawesome/free-solid-svg-icons';
   import Fa from 'svelte-fa';
@@ -194,21 +195,21 @@
             >
           {/if}
         </div>
-        <label class="field">
-          <span class="sr-only">Language</span>
-          <select aria-label="Language" title="Language" bind:value={language}>
-            <option value="all">All languages</option>
-            {#each languages as code}<option value={code}>{getLanguageLabel(code)}</option>{/each}
-          </select>
-        </label>
-        <label class="field">
-          <span class="sr-only">Sort books</span>
-          <select aria-label="Sort books" title="Sort books" bind:value={sort}>
-            {#each collectionBookSortOptions as option}<option value={option.value}
-                >{option.label}</option
-              >{/each}
-          </select>
-        </label>
+        <AppSelect
+          id="collection-language"
+          label="Language"
+          bind:value={language}
+          options={[
+            { value: 'all', label: 'All languages' },
+            ...languages.map((code) => ({ value: code, label: getLanguageLabel(code) }))
+          ]}
+        />
+        <AppSelect
+          id="collection-sort"
+          label="Sort books"
+          bind:value={sort}
+          options={collectionBookSortOptions}
+        />
       </div>
       <div class="picker-summary">
         <label class="results-selection" class:disabled={!matchingBooks.length}>
@@ -331,8 +332,7 @@
     color: var(--app-chrome-muted);
     font-size: 0.8rem;
   }
-  .field input,
-  .field select {
+  .field input {
     width: 100%;
     min-width: 0;
     min-height: 42px;
@@ -342,9 +342,6 @@
     color: var(--font-color);
     background-color: var(--background-color);
     font-size: 0.85rem;
-  }
-  .field select {
-    padding-right: 2rem;
   }
   .search-field {
     position: relative;
@@ -376,13 +373,11 @@
   .field input::placeholder {
     color: var(--app-chrome-muted);
   }
-  .field input:focus,
-  .field select:focus {
+  .field input:focus {
     box-shadow: none;
     border-color: var(--app-accent);
   }
-  input:focus-visible,
-  select:focus-visible {
+  input:focus-visible {
     outline: 2px solid var(--app-accent);
     outline-offset: 2px;
   }
@@ -668,8 +663,7 @@
     .collection-save {
       grid-row: 3;
     }
-    .field input,
-    .field select {
+    .field input {
       min-height: 36px;
       padding-block: 0.4rem;
     }

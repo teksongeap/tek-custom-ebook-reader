@@ -367,7 +367,7 @@
               }  for ${titleLabel} (which may include start and/or completion Data)\n\nExecute an one time Sync with an export behavior of "overwrite" and/or statistics merge mode of "replace" to apply deletions to other devices.\n\n${titleLabel}:\n${[
                 ...titlesToDelete
               ].join('\n\n')}`,
-              contentStyles: 'white-space: pre-line;max-height: 20rem;overflow: auto;',
+              contentStyles: 'white-space: pre-line;',
               resolver
             },
             disableCloseOnClick: true,
@@ -528,7 +528,7 @@
             } / h\nMax Speed: ${statistic.maxReadingSpeed} / h => ${
               newStatistic.maxReadingSpeed
             } / h`,
-            contentStyles: 'white-space: pre-line;max-height: 20rem;overflow: auto;',
+            contentStyles: 'white-space: pre-line;',
             resolver
           },
           disableCloseOnClick: true,

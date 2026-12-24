@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppSelect from '$lib/components/app-select.svelte';
   import { faArrowsUpDown } from '@fortawesome/free-solid-svg-icons';
   import DialogTemplate from '$lib/components/dialog-template.svelte';
   import Ripple from '$lib/components/ripple.svelte';
@@ -61,14 +62,13 @@
   <svelte:fragment slot="header">{settingsSyncHeader}</svelte:fragment>
   <svelte:fragment slot="content">
     <div class="flex flex-col">
-      <div>Source</div>
-      <select bind:value={selectedSource}>
-        {#each sources as source (source.id)}
-          <option value={source.id}>
-            {source.label}
-          </option>
-        {/each}
-      </select>
+      <label for="sync-source">Source</label>
+      <AppSelect
+        id="sync-source"
+        label="Source"
+        bind:value={selectedSource}
+        options={sources.map(({ id, label }) => ({ value: id, label }))}
+      />
       <div
         tabindex="0"
         role="button"
@@ -95,14 +95,13 @@
       >
         <Fa icon={faArrowsUpDown} />
       </div>
-      <div>Target</div>
-      <select bind:value={selectedTarget}>
-        {#each targets as target (target.id)}
-          <option value={target.id}>
-            {target.label}
-          </option>
-        {/each}
-      </select>
+      <label for="sync-target">Target</label>
+      <AppSelect
+        id="sync-target"
+        label="Target"
+        bind:value={selectedTarget}
+        options={targets.map(({ id, label }) => ({ value: id, label }))}
+      />
     </div>
   </svelte:fragment>
   <div class="flex grow flex-wrap justify-end gap-3" slot="footer">

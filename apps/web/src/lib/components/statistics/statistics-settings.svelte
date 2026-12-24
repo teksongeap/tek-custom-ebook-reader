@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
+  import AppSelect from '$lib/components/app-select.svelte';
   import {
     faCircleQuestion,
     faLeftLong,
@@ -44,9 +46,9 @@
 
   const weekDays = [...daysOfWeek.slice(1, 7), daysOfWeek[0]].map((day, index) => {
     if (day === 'Sunday') {
-      return { day, index: 0 };
+      return { label: day, value: 0 };
     }
-    return { day, index: index + 1 };
+    return { label: day, value: index + 1 };
   });
 
   $: selectedStatisticsStartDate = $lastStatisticsStartDate$;
@@ -94,26 +96,24 @@
     >Delete All</button
   >
 </div>
-<div class="flex-1 p-4 overflow-auto">
+<div class="flex-1 p-4" use:menuScroll>
   <div class="flex flex-col mb-6">
     <label for="datesTemplate">Template</label>
-    <select id="datesTemplate" class="settings-input" bind:value={$lastStatisticsRangeTemplate$}>
-      {#each statisticsRangeTemplates as statisticsRangeTemplate (statisticsRangeTemplate)}
-        <option value={statisticsRangeTemplate}>
-          {statisticsRangeTemplate}
-        </option>
-      {/each}
-    </select>
+    <AppSelect
+      id="datesTemplate"
+      label="Template"
+      bind:value={$lastStatisticsRangeTemplate$}
+      options={statisticsRangeTemplates.map((value) => ({ value, label: value }))}
+    />
   </div>
   <div class="flex flex-col mb-4 sm:hidden">
     <label for="weekDayMobile">Start of Week</label>
-    <select id="weekDayMobile" class="settings-input" bind:value={$lastStartDayOfWeek$}>
-      {#each weekDays as weekDay (weekDay.day)}
-        <option value={weekDay.index}>
-          {weekDay.day}
-        </option>
-      {/each}
-    </select>
+    <AppSelect
+      id="weekDayMobile"
+      label="Start of Week"
+      bind:value={$lastStartDayOfWeek$}
+      options={weekDays}
+    />
   </div>
   <div class="statistics-date-range">
     <div class="flex flex-col">
@@ -170,13 +170,12 @@
     </div>
     <div class="flex-col hidden sm:flex">
       <label for="weekDay">Start of Week</label>
-      <select id="weekDay" class="settings-input" bind:value={$lastStartDayOfWeek$}>
-        {#each weekDays as weekDay (weekDay.day)}
-          <option value={weekDay.index}>
-            {weekDay.day}
-          </option>
-        {/each}
-      </select>
+      <AppSelect
+        id="weekDay"
+        label="Start of Week"
+        bind:value={$lastStartDayOfWeek$}
+        options={weekDays}
+      />
     </div>
   </div>
   <button class="app-button mt-3" on:click={() => setStatisticsDatesToAllTime$.next()}>
@@ -194,13 +193,12 @@
         >
         <label for="timeDataSource">Time Data Source</label>
       </Popover>
-      <select id="timeDataSource" class="settings-input" bind:value={$lastReadingTimeDataSource$}>
-        {#each readingTimeDataSources as readingTimeDataSource (readingTimeDataSource.key)}
-          <option value={readingTimeDataSource.key}>
-            {readingTimeDataSource.label}
-          </option>
-        {/each}
-      </select>
+      <AppSelect
+        id="timeDataSource"
+        label="Time Data Source"
+        bind:value={$lastReadingTimeDataSource$}
+        options={readingTimeDataSources.map(({ key, label }) => ({ value: key, label }))}
+      />
     </div>
     <div class="flex flex-col my-2 w-full sm:w-[initial]">
       <Popover
@@ -213,13 +211,12 @@
         >
         <label for="charactersSource">Characters Data Source</label>
       </Popover>
-      <select id="charactersSource" class="settings-input" bind:value={$lastCharactersDataSource$}>
-        {#each charactersDataSources as charactersDataSource (charactersDataSource.key)}
-          <option value={charactersDataSource.key}>
-            {charactersDataSource.label}
-          </option>
-        {/each}
-      </select>
+      <AppSelect
+        id="charactersSource"
+        label="Characters Data Source"
+        bind:value={$lastCharactersDataSource$}
+        options={charactersDataSources.map(({ key, label }) => ({ value: key, label }))}
+      />
     </div>
     <div class="flex flex-col my-2 w-full sm:w-[initial]">
       <Popover
@@ -232,13 +229,12 @@
         >
         <label for="speedSource">Speed Data Source</label>
       </Popover>
-      <select id="speedSource" class="settings-input" bind:value={$lastReadingSpeedDataSource$}>
-        {#each readingSpeedDataSources as readingSpeedDataSource (readingSpeedDataSource.key)}
-          <option value={readingSpeedDataSource.key}>
-            {readingSpeedDataSource.label}
-          </option>
-        {/each}
-      </select>
+      <AppSelect
+        id="speedSource"
+        label="Speed Data Source"
+        bind:value={$lastReadingSpeedDataSource$}
+        options={readingSpeedDataSources.map(({ key, label }) => ({ value: key, label }))}
+      />
     </div>
   </div>
   <div class="flex flex-col mt-4">
@@ -250,19 +246,14 @@
       <button type="button" slot="icon" class="settings-icon-action" aria-label="Explain setting"
         ><Fa icon={faCircleQuestion} /></button
       >
-      <label for="primaryAggregration">Primary Aggregration</label>
+      <label for="primaryAggregration">Primary Aggregation</label>
     </Popover>
-    <select
+    <AppSelect
       id="primaryAggregration"
-      class="settings-input"
+      label="Primary Aggregation"
       bind:value={$lastPrimaryReadingDataAggregationMode$}
-    >
-      {#each statisticsDataAggregrationModes as statisticsDataAggregrationMode (statisticsDataAggregrationMode)}
-        <option value={statisticsDataAggregrationMode}>
-          {statisticsDataAggregrationMode}
-        </option>
-      {/each}
-    </select>
+      options={statisticsDataAggregrationModes.map((value) => ({ value, label: value }))}
+    />
   </div>
   <div class="mt-4">
     <SettingsItemGroup title="Confirm Statistics Deletion" applyHeaderClasses={false}>

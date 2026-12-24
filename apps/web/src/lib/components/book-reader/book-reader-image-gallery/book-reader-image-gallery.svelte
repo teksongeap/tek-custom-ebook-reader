@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import { onKeyDownReaderImageGallery } from '../../../../routes/b/on-keydown-reader';
   import { faChevronLeft, faChevronRight, faXmark } from '@fortawesome/free-solid-svg-icons';
   import { readerImageGalleryPictures$ } from '$lib/components/book-reader/book-reader-image-gallery/book-reader-image-gallery';
@@ -130,7 +131,8 @@
 >
   <div
     tabindex="-1"
-    class="flex-1 flex-col justify-between overflow-auto lg:max-w-md"
+    class="flex-1 lg:max-w-md"
+    use:menuScroll
     style:background-color={backgroundColor}
     in:fly|local={{ x: -100, duration: 100, easing: quintInOut }}
     bind:this={contentContainer}
@@ -147,7 +149,7 @@
         <Fa icon={faXmark} />
       </button>
     </div>
-    <div class="flex flex-col overflow-auto p-2">
+    <div class="flex flex-col p-2">
       {#each $readerImageGalleryPictures$ as readerImageGalleryPicture, urlIndex (readerImageGalleryPicture.url)}
         {@const showSpoiler = $hideSpoilerImage$ && !readerImageGalleryPicture.unspoilered}
         <button

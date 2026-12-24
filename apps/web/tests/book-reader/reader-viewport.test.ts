@@ -8,8 +8,22 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   getGlidePageSize,
-  observeReaderViewport
+  observeReaderViewport,
+  readerDimensions
 } from '../../src/lib/functions/reader-viewport.ts';
+
+test('fixed reader dimensions survive resizing and can be overridden independently', () => {
+  assert.deepEqual(readerDimensions(800, 1100, 31, 770, 0, 0), { margin: 31, length: 770 });
+  assert.deepEqual(readerDimensions(390, 610, 31, 770, 6, 0), { margin: 23, length: 770 });
+  assert.deepEqual(readerDimensions(390, 610, 31, 770, 0, 80), { margin: 31, length: 488 });
+  assert.deepEqual(readerDimensions(390, 610, 0, 0, 0, 0), { margin: 0, length: 0 });
+});
+
+test('responsive text length uses the space left after reserving glide previews', () => {
+  const along = getGlidePageSize(1200);
+  assert.deepEqual(readerDimensions(800, along, 0, 0, 12, 75), { margin: 96, length: 720 });
+  assert.deepEqual(readerDimensions(1200, 640, 0, 0, 12, 75), { margin: 144, length: 480 });
+});
 
 test('full-width glide reserves enough space to see text beyond both column gaps', () => {
   for (const availableSize of [288, 640, 1216, 1920]) {

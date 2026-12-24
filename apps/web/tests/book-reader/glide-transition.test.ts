@@ -8,9 +8,11 @@ import assert from 'node:assert/strict';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BehaviorSubject, Subject } from 'rxjs';
+import { JSDOM } from 'jsdom';
 import { createServer, type ViteDevServer } from 'vite';
 import type { PageManagerPaginated } from '../../src/lib/components/book-reader/book-reader-paginated/page-manager-paginated.ts';
 import { PaginationTransitionMode } from '../../src/lib/data/pagination-transition-mode.ts';
+import { waitForReaderFontLoad } from '../../src/lib/functions/reader-typography.ts';
 
 let server: ViteDevServer;
 let Manager: typeof PageManagerPaginated;
@@ -47,6 +49,102 @@ before(async () => {
 
 after(async () => {
   await server?.close();
+});
+
+test('preview scans share one range and keep the last character count at each position', async (t) => {
+  const { CharacterStatsCalculator } = await server.ssrLoadModule(
+    '/src/lib/components/book-reader/book-reader-continuous/character-stats-calculator.ts'
+  );
+  const { window } = new JSDOM(
+    '<p>海<ruby>岸<rt>がん</rt></ruby>へ</p><p hidden>hidden</p><p>行く</p>'
+  );
+  const { document } = window;
+  t.after(() => window.close());
+  for (const [name, value] of Object.entries({
+    window,
+    Node: window.Node,
+    HTMLElement: window.HTMLElement,
+    HTMLImageElement: window.HTMLImageElement,
+    DOMRect: window.DOMRect,
+    getComputedStyle: () => ({ paddingTop: '0px', paddingRight: '0px' })
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  let ranges = 0;
+  let reads = 0;
+  const doc = {
+    createRange() {
+      ranges++;
+      return {
+        selectNode() {},
+        getBoundingClientRect() {
+          const index = reads++ % 4;
+          return new window.DOMRect(index === 3 ? -60 : -30, index === 3 ? 20 : 0, 10, 20);
+        }
+      };
+    }
+  };
+  const calculator = new CharacterStatsCalculator(
+    document.body,
+    'horizontal',
+    'ltr',
+    document.body,
+    doc
+  );
+  assert.equal(calculator.charCount, 5);
+  calculator.updateParagraphPos();
+  assert.equal(calculator.getCharCountByScrollPos(20), 3);
+  assert.equal(calculator.getCharCountByScrollPos(40), 5);
+  calculator.updateParagraphPos(0, 'vertical', 'rtl');
+  assert.deepEqual(calculator.paragraphPos, [30, 30, 30, 60]);
+  assert.equal(calculator.getCharCountByScrollPos(30), 3);
+  assert.equal(calculator.getCharCountByScrollPos(60), 5);
+  assert.equal(reads, 8);
+  assert.equal(ranges, 2);
+  calculator.destroy();
+});
+
+test('switching away from a loading font cancels the wait and clears its timeout', async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: {
+      fonts: { check: () => false, load: () => new Promise(() => {}) }
+    }
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'document', original);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  const clear = t.mock.method(globalThis, 'clearTimeout');
+  const controller = new AbortController();
+  const result = waitForReaderFontLoad(20, 'Custom', 30000, controller.signal);
+  controller.abort();
+  assert.equal(await result, 'cancelled');
+  assert.equal(clear.mock.callCount(), 1);
+});
+
+test('layout edits cancel an in-flight glide and reset both axes without a page change', (t) => {
+  const state = setup(t);
+  state.manager.jumpTo(840, false);
+  state.manager.nextPage();
+  state.step(60);
+  assert.ok(state.frames.size);
+  state.manager.updateLayout(720, 510, 1, true, 0);
+  state.manager.resetForMeasurement();
+  assert.equal(state.frames.size, 0);
+  assert.equal(state.position.getValue(), 0);
+  assert.equal(state.scrollEl.scrollLeft, 0);
+  assert.equal(state.contentStyle.transform, '');
+  assert.deepEqual(state.changes, [false]);
+  state.manager.nextPage();
+  state.step(1000);
+  assert.equal(state.scrollEl.scrollTop, 550);
 });
 
 test('section lookup keeps completed and oversized bookmarks within the book', () => {

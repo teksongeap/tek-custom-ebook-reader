@@ -14,10 +14,6 @@ import { FuriganaStyle } from '$lib/data/furigana-style';
 import { ImportHTMLFixMode } from '$lib/data/import-html-fix-mode';
 import { MergeMode } from '$lib/data/merge-mode';
 import { PaginationTransitionMode } from '$lib/data/pagination-transition-mode';
-import type { TextMarginMode } from '$lib/data/text-margin-mode';
-import type { VerticalTextOrientation } from '$lib/data/vertical-text-orientation';
-import { ViewMode } from '$lib/data/view-mode';
-import type { WritingMode } from '$lib/data/writing-mode';
 import {
   AutoReplicationType,
   ReplicationSaveBehavior
@@ -30,29 +26,9 @@ export const optionsForFuriganaStyle: ToggleOption<FuriganaStyle>[] = [
   { id: FuriganaStyle.Full, text: 'Full' }
 ];
 
-export const optionsForWritingMode: ToggleOption<WritingMode>[] = [
-  { id: 'horizontal-tb', text: 'Horizontal' },
-  { id: 'vertical-rl', text: 'Vertical' }
-];
-
-export const optionsForVerticalTextOrientation: ToggleOption<VerticalTextOrientation>[] = [
-  { id: 'mixed', text: 'Mixed' },
-  { id: 'upright', text: 'Upright' }
-];
-
-export const optionsForTextMarginMode: ToggleOption<TextMarginMode>[] = [
-  { id: 'auto', text: 'Auto' },
-  { id: 'manual', text: 'Manual' }
-];
-
 export const optionsForReadingProgress: ToggleOption<boolean>[] = [
   { id: false, text: 'Percentage' },
   { id: true, text: 'Character ratio' }
-];
-
-export const optionsForViewMode: ToggleOption<ViewMode>[] = [
-  { id: ViewMode.Continuous, text: 'Continuous' },
-  { id: ViewMode.Paginated, text: 'Paginated' }
 ];
 
 export const optionsForPaginationTransitionMode: ToggleOption<PaginationTransitionMode>[] = [

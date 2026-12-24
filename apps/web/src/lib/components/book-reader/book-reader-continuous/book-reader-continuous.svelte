@@ -135,6 +135,9 @@
 
   export let multiplier: number;
 
+  export let appearancePosition: BooksDbBookmarkData | undefined;
+  let initialPosition = appearancePosition;
+
   export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
 
   export let exploredCharCount: number;
@@ -188,10 +191,14 @@
   let prevIntendedCharCount = 0;
 
   let isResizeScroll = false;
+  let displayFrame = 0;
+  let scrollFrame = 0;
+  let restoreFrame = 0;
 
-  let bookmarkAdjustment = window.matchMedia('(min-width: 640px)').matches ? '0.5rem' : '0.25rem';
+  const baseAdjustment = window.matchMedia('(min-width: 640px)').matches ? '0.5rem' : '0.25rem';
 
-  let fontLoadAttempt = 0;
+  let bookmarkAdjustment = baseAdjustment;
+  let fontLoad: AbortController | undefined;
 
   const scrollFn = browser
     ? horizontalMouseWheel(4, document.documentElement, requestAnimationFrame)
@@ -240,9 +247,11 @@
       getComputedStyle(contentEl)[verticalMode ? 'marginTop' : 'marginRight'].replace(/px$/, '')
     );
 
-    bookmarkAdjustment = `min(max(calc(${`${dimensionAdjustment}px - ${bookmarkAdjustment}`}), ${bookmarkAdjustment}), ${
-      dimensionAdjustment ? `${dimensionAdjustment}px` : bookmarkAdjustment
+    bookmarkAdjustment = `min(max(calc(${`${dimensionAdjustment}px - ${baseAdjustment}`}), ${baseAdjustment}), ${
+      dimensionAdjustment ? `${dimensionAdjustment}px` : baseAdjustment
     })`;
+  } else {
+    bookmarkAdjustment = baseAdjustment;
   }
 
   $: {
@@ -255,7 +264,8 @@
   $: {
     if (calculator && width && height && !loadingState) {
       const c = calculator;
-      requestAnimationFrame(() => {
+      cancelAnimationFrame(displayFrame);
+      displayFrame = requestAnimationFrame(() => {
         onContentDisplayChange(c);
       });
     }
@@ -408,7 +418,10 @@
     contentRevision += 1;
     document.removeEventListener('ttu-action', handleAction, false);
     sectionNavigator = undefined;
-    fontLoadAttempt += 1;
+    fontLoad?.abort();
+    cancelAnimationFrame(displayFrame);
+    cancelAnimationFrame(scrollFrame);
+    cancelAnimationFrame(restoreFrame);
     cancelActiveTocFrame();
     calculator?.destroy();
     contentReset$.next();
@@ -432,7 +445,7 @@
 
   combineLatest([width$, height$])
     .pipe(
-      filter(() => autoPositionOnResize),
+      filter(() => autoPositionOnResize && !appearancePosition),
       skip(1),
       map(([w, h]) => (verticalMode ? h : w)),
       distinctUntilChanged(),
@@ -494,7 +507,8 @@
   }
 
   function onContentDisplayChange(_calculator: CharacterStatsCalculator) {
-    _calculator.updateParagraphPos();
+    if (_calculator !== calculator || (allowDisplay && appearancePosition)) return;
+    measureParagraphs(_calculator);
     updateCustomReadingPointPosition();
     exploredCharCount = _calculator.calcExploredCharCount(customReadingPointScrollOffset);
 
@@ -503,7 +517,9 @@
       restoringPosition = true;
       const revision = contentRevision;
 
-      bookmarkData
+      const position = initialPosition ? Promise.resolve(initialPosition) : bookmarkData;
+      initialPosition = undefined;
+      position
         .then((data) => {
           if (revision !== contentRevision || !data || !bookmarkManager) {
             return;
@@ -515,7 +531,7 @@
         .catch((error) => logger.error(`Failed to restore reading position: ${error}`))
         .finally(() => {
           if (revision !== contentRevision) return;
-          requestAnimationFrame(() => {
+          restoreFrame = requestAnimationFrame(() => {
             if (revision !== contentRevision) return;
             restoringPosition = false;
             allowDisplay = true;
@@ -524,7 +540,7 @@
           if (autoBookmark) {
             fromEvent(window, 'scroll')
               .pipe(
-                filter(() => !restoringPosition && autoBookmark),
+                filter(() => !appearancePosition && !restoringPosition && autoBookmark),
                 debounceTime(autoBookmarkTime * 1000),
                 takeUntil(merge(destroy$, contentReset$))
               )
@@ -577,12 +593,27 @@
     if (!restoringPosition) allowDisplay = true;
   }
 
+  function measureParagraphs(current: CharacterStatsCalculator) {
+    current.updateParagraphPos(
+      0,
+      verticalMode ? 'vertical' : 'horizontal',
+      verticalMode ? 'rtl' : 'ltr'
+    );
+  }
+
+  export function reflow(position: BooksDbBookmarkData) {
+    if (!allowDisplay || !calculator || !bookmarkManager) return;
+    measureParagraphs(calculator);
+    updateCustomReadingPointPosition();
+    prevIntendedCharCount = position.exploredCharCount ?? 0;
+    bookmarkManager.scrollToBookmark(position, customReadingPointScrollOffset);
+    contentReadyEvent = {};
+    updateSectionProgress();
+    onScroll();
+  }
+
   function updateSectionProgress() {
-    const entries = [...sectionData.entries()];
-
-    for (let index = 0, { length } = entries; index < length; index += 1) {
-      const [ref, entry] = entries[index];
-
+    for (const [ref, entry] of sectionData) {
       const elm = sectionToElement.get(ref) as HTMLElement;
       const rect = elm.getBoundingClientRect();
 
@@ -610,8 +641,6 @@
           ) /
             (rect.height || 1)) *
           100;
-
-      sectionData.set(ref, entry);
     }
 
     willNavigate = false;
@@ -620,10 +649,12 @@
   }
 
   function getCurrentSectionSourceHref() {
-    const sections = [...sectionData.values()];
-    const currentSection = sections.find((section) => section.progress < 100);
-
-    return (currentSection || sections[sections.length - 1])?.sourceHref;
+    let sourceHref: string | undefined;
+    for (const section of sectionData.values()) {
+      sourceHref = section.sourceHref;
+      if (section.progress < 100) break;
+    }
+    return sourceHref;
   }
 
   function updateActiveTocItemFromScroll(sourceHref = getCurrentSectionSourceHref()) {
@@ -788,7 +819,9 @@
   }
 
   function onScroll() {
-    requestAnimationFrame(() => {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
       if (!calculator) return;
 
       exploredCharCount = calculator.calcExploredCharCount(customReadingPointScrollOffset);
@@ -816,12 +849,14 @@
     bookCharCount = calculator.charCount;
 
     const loadedContentEl = contentEl;
-    const activeFontLoadAttempt = ++fontLoadAttempt;
+    fontLoad?.abort();
+    fontLoad = new AbortController();
+    const { signal } = fontLoad;
     const timeout = isStoredFont(fontFamilyGroupOne, $userFonts$) ? 30000 : 10000;
 
-    void waitForReaderFontLoad(fontSize, fontFamilyGroupOne, timeout)
+    void waitForReaderFontLoad(fontSize, fontFamilyGroupOne, timeout, signal)
       .then((result) => {
-        if (activeFontLoadAttempt !== fontLoadAttempt || loadedContentEl !== contentEl) {
+        if (signal.aborted || loadedContentEl !== contentEl) {
           return;
         }
 
@@ -832,7 +867,7 @@
         dispatch('contentChange', { contentEl: loadedContentEl, scope: 'book' });
       })
       .catch((error: any) => {
-        if (activeFontLoadAttempt !== fontLoadAttempt || loadedContentEl !== contentEl) {
+        if (signal.aborted || loadedContentEl !== contentEl) {
           return;
         }
 

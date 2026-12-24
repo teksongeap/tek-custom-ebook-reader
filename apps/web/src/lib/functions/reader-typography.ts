@@ -82,7 +82,8 @@ export function getReaderFontLoadDescriptor(fontSize: number, fontFamily: string
 export async function waitForReaderFontLoad(
   fontSize: number,
   fontFamily: string | undefined,
-  timeout: number
+  timeout: number,
+  signal: AbortSignal
 ) {
   const fontDescriptor = getReaderFontLoadDescriptor(fontSize, fontFamily);
 
@@ -90,13 +91,30 @@ export async function waitForReaderFontLoad(
     return 'ready';
   }
 
-  return Promise.race([
-    document.fonts.load(fontDescriptor).then(
-      () => 'loaded',
-      () => 'error'
-    ),
-    new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), timeout))
-  ]);
+  // A layout can be replaced before a remote or custom font finishes. Release
+  // the component waiting on it immediately, including the timeout callback.
+  if (signal.aborted) return 'cancelled';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancel: () => void;
+  const cancelled = new Promise<'cancelled'>((resolve) => {
+    cancel = () => resolve('cancelled');
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+  try {
+    return await Promise.race([
+      document.fonts.load(fontDescriptor).then(
+        () => 'loaded',
+        () => 'error'
+      ),
+      new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), timeout);
+      }),
+      cancelled
+    ]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', cancel!);
+  }
 }
 
 export function toCssQuotedString(value: string) {

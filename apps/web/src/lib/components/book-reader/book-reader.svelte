@@ -3,6 +3,7 @@
     animationFrameScheduler,
     combineLatest,
     debounceTime,
+    EMPTY,
     filter,
     map,
     mergeMap,
@@ -86,6 +87,8 @@
 
   export let verticalMode: boolean;
 
+  export let lineAxis = 0;
+
   export let fontFeatureSettings: string;
 
   export let verticalTextOrientation: string;
@@ -151,6 +154,8 @@
   export let bookCharCount: number;
 
   export let multiplier: number;
+
+  export let appearancePosition: BooksDbBookmarkData | undefined;
 
   export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
 
@@ -235,7 +240,55 @@
 
   const height$ = new Subject<number>();
 
+  const contentEl$ = new ReplaySubject<HTMLElement | undefined>(1);
   const containerEl$ = writableSubject<HTMLElement | null>(null);
+
+  let layout: BookReaderContinuous | BookReaderPaginated;
+  let reflowFrame = 0;
+
+  // Only a layout edit should move the book. Opening the panel or changing
+  // colors alone must leave even a partially scrolled paragraph untouched.
+  $: layoutOptions = {
+    width,
+    height,
+    fontSize,
+    fontFamilyGroupOne,
+    fontFamilyGroupTwo,
+    lineHeight,
+    textIndentation,
+    textMarginValue,
+    firstDimensionMargin,
+    secondDimensionMaxValue,
+    pageColumns,
+    verticalMode,
+    viewMode,
+    fontFeatureSettings,
+    verticalTextOrientation,
+    enableTextJustification,
+    enableTextWrapPretty,
+    prioritizeReaderStyles
+  };
+  $: if (layoutOptions) scheduleReflow();
+
+  // One listener for the active preview, even if the user drags a slider
+  // repeatedly while a custom font is downloading.
+  $: if (!appearancePosition && typeof document !== 'undefined') {
+    document.fonts.removeEventListener('loadingdone', scheduleReflow);
+  }
+
+  function scheduleReflow() {
+    const position = appearancePosition;
+    if (!position) return;
+    document.fonts.addEventListener('loadingdone', scheduleReflow);
+    cancelAnimationFrame(reflowFrame);
+    // The viewport observables publish new page dimensions on the next frame.
+    reflowFrame = requestAnimationFrame(() => {
+      reflowFrame = requestAnimationFrame(() => {
+        reflowFrame = 0;
+        if (!appearancePosition || appearancePosition === position) layout?.reflow(position);
+      });
+    });
+  }
 
   $: heightModifer =
     firstDimensionMargin && ViewMode.Paginated === viewMode && !verticalMode
@@ -250,9 +303,17 @@
   );
 
   $: if (renderedViewMode !== viewMode) {
+    autoScroller = undefined;
+    customReadingPointRange = undefined;
+    showCustomReadingPoint = false;
+    isBookmarkScreen = false;
     renderedViewMode = viewMode;
     contentEl = undefined;
     readerContentChange = undefined;
+    // Drop the previous book DOM and its event streams before waiting for fonts.
+    contentEl$.next(undefined);
+    bookmarkManager = undefined;
+    pageManager = undefined;
   }
   $: readerContainerStyle = [
     readerChromeStyle,
@@ -264,6 +325,8 @@
 
   onDestroy(() => {
     destroyed = true;
+    document.fonts.removeEventListener('loadingdone', scheduleReflow);
+    cancelAnimationFrame(reflowFrame);
     clearWakeLockRequestTimer();
     mutationObserver.disconnect();
 
@@ -278,8 +341,6 @@
     map(([el]) => getComputedStyle(el)),
     shareReplay({ refCount: true, bufferSize: 1 })
   );
-
-  const contentEl$ = new ReplaySubject<HTMLElement>(1);
 
   const contentViewportWidth$ = computedStyle$.pipe(
     map((style) =>
@@ -310,19 +371,25 @@
         hideSpoilerImage,
         navigator.standalone || window.matchMedia('(display-mode: fullscreen)').matches
       );
-      return contentEl$.pipe(switchMap((contentEl) => reactiveElementsFn(contentEl)));
+      return contentEl$.pipe(
+        switchMap((contentEl) => (contentEl ? reactiveElementsFn(contentEl) : EMPTY))
+      );
     }),
     reduceToEmptyString()
   );
 
   const imageLoadingState$ = contentEl$.pipe(
-    switchMap((contentEl) => imageLoadingState(contentEl)),
+    switchMap((contentEl) => (contentEl ? imageLoadingState(contentEl) : of(true))),
     share()
   );
 
   const blurListener$ = contentEl$.pipe(
     tap((contentEl) => {
       mutationObserver.disconnect();
+      if (!contentEl) {
+        showBlurMessage = false;
+        return;
+      }
       mutationObserver.observe(contentEl.closest('.book-content') || contentEl, {
         attributes: true
       });
@@ -360,6 +427,7 @@
   }
 
   function getAdjustedWidth(widthValue: number) {
+    if (!verticalMode) lineAxis = availableLineLength(widthValue);
     if (ViewMode.Paginated === viewMode && !verticalMode) {
       const pageWidth = secondDimensionMaxValue
         ? Math.min(secondDimensionMaxValue, widthValue)
@@ -372,7 +440,15 @@
     return widthValue;
   }
 
+  function availableLineLength(size: number) {
+    return viewMode === ViewMode.Paginated &&
+      paginationTransitionMode === PaginationTransitionMode.Glide
+      ? getGlidePageSize(size)
+      : size;
+  }
+
   function getAdjustedHeight(heightValue: number) {
+    if (verticalMode) lineAxis = availableLineLength(heightValue);
     if (ViewMode.Paginated === viewMode && verticalMode) {
       const pageHeight = secondDimensionMaxValue
         ? Math.min(secondDimensionMaxValue, heightValue)
@@ -856,6 +932,8 @@
 >
   {#if viewMode === ViewMode.Continuous}
     <BookReaderContinuous
+      bind:this={layout}
+      {appearancePosition}
       {htmlContent}
       width={$contentViewportWidth$ ?? 0}
       height={$contentViewportHeight$ ?? 0}
@@ -905,6 +983,8 @@
     />
   {:else}
     <BookReaderPaginated
+      bind:this={layout}
+      {appearancePosition}
       {htmlContent}
       {bookSections}
       width={$contentViewportWidth$ ?? 0}

@@ -28,6 +28,7 @@
   import {
     getReaderScrollPosition,
     getReaderViewportRect,
+    readerDimensions,
     observeReaderViewport
   } from '$lib/functions/reader-viewport';
   import { transitionReaderNavigation } from '$lib/functions/reader-navigation-transition';
@@ -43,6 +44,7 @@
     type IconDefinition
   } from '@fortawesome/free-solid-svg-icons';
   import BookReader from '$lib/components/book-reader/book-reader.svelte';
+  import ReaderAppearance from '$lib/components/book-reader/reader-appearance.svelte';
   import ReaderFooter from '$lib/components/book-reader/reader-footer.svelte';
   import type {
     AutoScroller,
@@ -66,6 +68,8 @@
     enableTextJustification$,
     enableTextWrapPretty$,
     firstDimensionMargin$,
+    readerLengthPercent$,
+    readerMarginPercent$,
     fontFamilyGroupOne$,
     fontFamilyGroupTwo$,
     fontSize$,
@@ -234,7 +238,7 @@
   let bookmarkData: Promise<BooksDbBookmarkData | undefined> = Promise.resolve(undefined);
   let customReadingPointTop = -2;
   let customReadingPointLeft = -2;
-  let customReadingPoint = $verticalMode$
+  $: customReadingPoint = $verticalMode$
     ? $verticalCustomReadingPosition$
     : $horizontalCustomReadingPosition$;
   let customReadingPointScrollOffset = 0;
@@ -248,17 +252,23 @@
   let annotationsBookId: number | undefined;
   let showAnnotationsPanel = false;
   let showSearchPanel = false;
+  let appearancePosition: BooksDbBookmarkData | undefined;
+  let lineAxis = 0;
+  let resumeScrolling = false;
+  let resumeTracking = false;
   const panelSound = createReaderPanelSound((cue) => soundDesign.play(cue));
   $: panelSound.update(
-    showAnnotationsPanel
-      ? 'annotations'
-      : showSearchPanel && $bookData$ && $rawBookData$
-        ? 'search'
-        : $tocIsOpen$ && $sectionData$
-          ? 'contents'
-          : $isTrackerMenuOpen$
-            ? 'tracker'
-            : undefined
+    appearancePosition
+      ? 'appearance'
+      : showAnnotationsPanel
+        ? 'annotations'
+        : showSearchPanel && $bookData$ && $rawBookData$
+          ? 'search'
+          : $tocIsOpen$ && $sectionData$
+            ? 'contents'
+            : $isTrackerMenuOpen$
+              ? 'tracker'
+              : undefined
   );
   let bookSearchQuery = '';
   let bookSearchQueryBookId = '';
@@ -307,13 +317,10 @@
   const routeDestroy$ = new Subject<void>();
   const queuedReaderImageGalleryPictures = new Map<string, boolean>();
   const emptyBookSections: NonNullable<BooksDbBookData['sections']> = [];
-  const fontFeatureSettings = [
-    $enableVerticalFontKerning$ && '"vkrn"',
-    $enableFontVPAL$ && '"vpal"'
-  ]
+  $: fontFeatureSettings = [$enableVerticalFontKerning$ && '"vkrn"', $enableFontVPAL$ && '"vpal"']
     .filter((f) => !!f && $verticalMode$)
     .join(', ');
-  const verticalTextOrientation = $verticalMode$ ? $verticalTextOrientation$ : '';
+  $: verticalTextOrientation = $verticalMode$ ? $verticalTextOrientation$ : '';
 
   const bookId$ = iffBrowser(() => readableToObservable(page)).pipe(
     map((pageObj) => Number(pageObj.url.searchParams.get('id'))),
@@ -471,6 +478,18 @@
     reduceToEmptyString()
   );
 
+  // Formatting and blob URLs belong to the book. Only the gallery's initial
+  // spoiler policy depends on the reading mode.
+  let galleryMode = $viewMode$;
+  $: if (galleryMode !== $viewMode$) {
+    galleryMode = $viewMode$;
+    queuedReaderImageGalleryPictures.clear();
+    $readerImageGalleryPictures$ = $readerImageGalleryPictures$.map(({ url }) => ({
+      url,
+      unspoilered: galleryMode === ViewMode.Continuous
+    }));
+  }
+
   const bookData$ = rawBookData$.pipe(
     switchMap((rawBookData) => {
       if (!rawBookData) {
@@ -534,6 +553,7 @@
   const handleUpdateImageGalleryPictureSpoilers$ = updateImageGalleryPictureSpoilers$.pipe(
     debounceTime(250),
     tap(() => {
+      if (!queuedReaderImageGalleryPictures.size) return;
       $readerImageGalleryPictures$ = $readerImageGalleryPictures$.map((galleryPicture) => {
         const picture = galleryPicture;
 
@@ -628,7 +648,7 @@
     debounceTime($trackerAutostartTime$ * 1000),
     take(1),
     tap(() => {
-      if (trackerManuallyControlled || $isTrackerMenuOpen$) return;
+      if (appearancePosition || trackerManuallyControlled || $isTrackerMenuOpen$) return;
       wasTrackerPaused = false;
       isTrackerPaused$.next(wasTrackerPaused);
       soundDesign.play('trackerStart');
@@ -672,10 +692,18 @@
 
   $: isPaginated = $viewMode$ === ViewMode.Paginated;
 
+  $: dimensions = readerDimensions(
+    ($verticalMode$ ? $containerViewportWidth$ : $containerViewportHeight$) ?? 0,
+    lineAxis,
+    $firstDimensionMargin$,
+    $secondDimensionMaxValue$,
+    $readerMarginPercent$,
+    $readerLengthPercent$
+  );
   $: firstDimensionMargin =
     browser && $enableTapEdgeToFlip$ && isPaginated && $verticalMode$
-      ? limitToRange(convertRemToPixels(window, 0.5), window.innerWidth, $firstDimensionMargin$)
-      : ($firstDimensionMargin$ ?? 0);
+      ? limitToRange(convertRemToPixels(window, 0.5), window.innerWidth, dimensions.margin)
+      : dimensions.margin;
 
   $: tapButtonHeight = `calc(100% - ${headerVisible ? 5 : 4}rem)`;
 
@@ -1714,6 +1742,25 @@
     }, duration);
   }
 
+  function openAppearance() {
+    const bookId = $rawBookData$?.id;
+    if (!bookId || !bookmarkManager || readingStateChanging) return;
+    resumeScrolling = !!autoScroller?.wasAutoScrollerEnabled$.getValue();
+    resumeTracking = $statisticsEnabled$ && !$isTrackerPaused$;
+    autoScroller?.off();
+    pauseTracker();
+    // Keep a single anchor for the whole edit, independent of the saved bookmark.
+    appearancePosition = isPaginated
+      ? bookmarkManager.formatBookmarkDataByRange(bookId, customReadingPointRange)
+      : bookmarkManager.formatBookmarkData(bookId, customReadingPointScrollOffset);
+  }
+
+  function closeAppearance() {
+    appearancePosition = undefined;
+    if (resumeTracking) $isTrackerPaused$ = false;
+    if (resumeScrolling && !isPaginated) autoScroller?.toggle();
+  }
+
   function closeAnnotationsPanel() {
     showAnnotationsPanel = false;
 
@@ -2173,7 +2220,7 @@
     merge(fromEvent(document, PAGE_CHANGE), timerAmount ? timer(timerAmount) : NEVER)
       .pipe(debounceTime(200), take(1), takeUntil(routeDestroy$))
       .subscribe(() => {
-        if (wasTrackerPaused || $isTrackerMenuOpen$) return;
+        if (appearancePosition || wasTrackerPaused || $isTrackerMenuOpen$) return;
         $isTrackerPaused$ = false;
       });
   }
@@ -2306,6 +2353,9 @@
         pauseTracker();
         showSearchPanel = true;
       }}
+      appearanceOpen={!!appearancePosition}
+      appearanceReady={!!bookmarkManager && !readingStateChanging}
+      on:appearanceClick={openAppearance}
       on:settingsClick={() => leaveReader(mergeEntries.SETTINGS.routeId, false)}
       on:domainHintClick={onDomainHintClick}
       on:bookManagerClick={() => leaveReader(mergeEntries.MANAGE.routeId, false)}
@@ -2368,7 +2418,9 @@
     hideFurigana={$hideFurigana$}
     furiganaStyle={$furiganaStyle$}
     viewMode={$viewMode$}
-    secondDimensionMaxValue={$secondDimensionMaxValue$}
+    {appearancePosition}
+    bind:lineAxis
+    secondDimensionMaxValue={dimensions.length}
     {firstDimensionMargin}
     autoPositionOnResize={$autoPositionOnResize$}
     avoidPageBreak={$avoidPageBreak$}
@@ -2405,7 +2457,7 @@
     }}
     on:annotationUpdate={updateAnnotationComment}
     on:annotationDelete={({ detail }) => deleteAnnotation(detail)}
-    on:bookmark={() => bookmarkPage(false)}
+    on:bookmark={() => !appearancePosition && bookmarkPage(false)}
     on:trackerPause={() => pauseTracker(true)}
   />
   <AnnotationSelectionToolbar
@@ -2453,6 +2505,18 @@
       backgroundColor={$backgroundColor$ ?? ''}
     />
   </div>
+{/if}
+
+{#if appearancePosition}
+  <ReaderAppearance
+    {dimensions}
+    {lineAxis}
+    on:close={closeAppearance}
+    on:settings={() => {
+      closeAppearance();
+      leaveReader(mergeEntries.SETTINGS.routeId, false);
+    }}
+  />
 {/if}
 
 {#if showSearchPanel && $bookData$ && $rawBookData$}

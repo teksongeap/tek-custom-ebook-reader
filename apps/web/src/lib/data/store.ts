@@ -158,6 +158,9 @@ export const secondDimensionMaxValue$ = writableNumberLocalStorageSubject()(
   0
 );
 export const firstDimensionMargin$ = writableNumberLocalStorageSubject()('firstDimensionMargin', 0);
+// A zero percentage keeps the existing fixed pixel preference in effect.
+export const readerMarginPercent$ = writableNumberLocalStorageSubject()('readerMarginPercent', 0);
+export const readerLengthPercent$ = writableNumberLocalStorageSubject()('readerLengthPercent', 0);
 
 export const swipeThreshold$ = writableNumberLocalStorageSubject()('swipeThreshold', 10);
 
@@ -559,4 +562,5 @@ export const isOnline$ = writableSubject<boolean>(true);
 
 export const skipKeyDownListener$ = writableSubject<boolean>(false);
 
+export const userFontRulesVersion$ = writableSubject(0);
 export const userFonts$ = writableArrayLocalStorageSubject<UserFont>()('userfonts', []);

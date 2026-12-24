@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppSelect from '$lib/components/app-select.svelte';
   import { browser } from '$app/environment';
   import DialogTemplate from '$lib/components/dialog-template.svelte';
   import Ripple from '$lib/components/ripple.svelte';
@@ -252,11 +253,7 @@
 </script>
 
 <DialogTemplate>
-  <div
-    class="flex flex-col p-2 max-h-[50vh] overflow-auto sm:max-h-[75vh]"
-    slot="content"
-    bind:this={containerElm}
-  >
+  <div class="flex flex-col p-2" slot="content" bind:this={containerElm}>
     <input
       required
       type="text"
@@ -270,27 +267,25 @@
       <input id="cbx-manager" type="checkbox" bind:checked={storageSourceIsSourceDefault} />
       <label for="cbx-source" class="ml-2">Is Source Default</label>
     </div>
-    <select
-      class="my-4"
-      bind:value={storageSourceType}
-      on:change={() => {
-        if (storageSourceType === StorageKey.FS) {
-          storageSourceClientId = '';
-          storageSourceClientSecret = '';
-          storageSourceStoredInManager = false;
-          storageSourceEncryptionDisabled = false;
-        } else {
-          directoryHandle = undefined;
-          handleFsPath = '';
-        }
-      }}
-    >
-      {#each storageSourceTypes as sourceType (sourceType.key)}
-        <option value={sourceType.key}>
-          {sourceType.label}
-        </option>
-      {/each}
-    </select>
+    <div class="my-4">
+      <AppSelect
+        id="storage-source-type"
+        label="Storage type"
+        options={storageSourceTypes.map(({ key, label }) => ({ value: key, label }))}
+        bind:value={storageSourceType}
+        on:change={({ detail }) => {
+          if (detail === StorageKey.FS) {
+            storageSourceClientId = '';
+            storageSourceClientSecret = '';
+            storageSourceStoredInManager = false;
+            storageSourceEncryptionDisabled = false;
+          } else {
+            directoryHandle = undefined;
+            handleFsPath = '';
+          }
+        }}
+      />
+    </div>
     {#if storageSourceType === StorageKey.FS}
       <button class={buttonClasses} on:click={selectDirectory}>
         Select Directory

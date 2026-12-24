@@ -1,6 +1,6 @@
 <script lang="ts">
   import { browser } from '$app/environment';
-  import { faComputer, faPlus, faSpinner } from '@fortawesome/free-solid-svg-icons';
+  import { faSpinner } from '@fortawesome/free-solid-svg-icons';
   import {
     TrackerAutoPause,
     maxTrackerIdleMinutes
@@ -8,10 +8,7 @@
   import ButtonToggleGroup from '$lib/components/button-toggle-group/button-toggle-group.svelte';
   import { optionsForToggle } from '$lib/components/button-toggle-group/toggle-option';
   import MessageDialog from '$lib/components/message-dialog.svelte';
-  import Ripple from '$lib/components/ripple.svelte';
-  import SettingsCustomTheme from '$lib/components/settings/settings-custom-theme.svelte';
-  import SettingsDimensionPopover from '$lib/components/settings/settings-dimension-popover.svelte';
-  import SettingsFontSelector from '$lib/components/settings/settings-font-selector.svelte';
+  import SettingsAppearance from '$lib/components/settings/settings-appearance.svelte';
   import SettingsReadingGoals from '$lib/components/settings/settings-reading-goals.svelte';
   import SettingsItemGroup from '$lib/components/settings/settings-item-group.svelte';
   import SettingsSounds from '$lib/components/settings/settings-sounds.svelte';
@@ -24,18 +21,12 @@
     optionsForPaginationTransitionMode,
     optionsForReadingProgress,
     optionsForReplicationSaveBehavior,
-    optionsForTextMarginMode,
     optionsForTrackerAutoPause,
-    optionsForTrackerSkipThresholdAction,
-    optionsForVerticalTextOrientation,
-    optionsForViewMode,
-    optionsForWritingMode
+    optionsForTrackerSkipThresholdAction
   } from '$lib/components/settings/settings-options';
   import SettingsStorageSourceList from '$lib/components/settings/settings-storage-source-list.svelte';
-  import SettingsUserFontDialog from '$lib/components/settings/settings-user-font-dialog.svelte';
   import { inputClasses } from '$lib/css-classes';
   import { dialogManager } from '$lib/data/dialog-manager';
-  import { LocalFont } from '$lib/data/fonts';
   import { FuriganaStyle } from '$lib/data/furigana-style';
   import { ImportHTMLFixMode } from '$lib/data/import-html-fix-mode';
   import { logger } from '$lib/data/logger';
@@ -44,19 +35,11 @@
   import { defaultStorageSources } from '$lib/data/storage/storage-types';
   import { isStorageSourceAvailable } from '$lib/data/storage/storage-view';
   import {
-    customThemes$,
     database,
-    fontFamilyGroupOne$,
-    fontFamilyGroupTwo$,
     horizontalCustomReadingPosition$,
-    theme$,
     verticalCustomReadingPosition$
   } from '$lib/data/store';
-  import type { TextMarginMode } from '$lib/data/text-margin-mode';
-  import { availableThemes as availableThemesMap } from '$lib/data/theme-option';
-  import type { VerticalTextOrientation } from '$lib/data/vertical-text-orientation';
   import { ViewMode } from '$lib/data/view-mode';
-  import type { WritingMode } from '$lib/data/writing-mode';
   import { secondsToMinutes } from '$lib/functions/statistic-util';
   import { dummyFn } from '$lib/functions/utils';
   import {
@@ -67,21 +50,7 @@
   import Fa from 'svelte-fa';
   import { onDestroy } from 'svelte';
 
-  export let selectedTheme: string;
-
   export let viewMode: ViewMode;
-
-  export let fontFamilyGroupOne: string;
-
-  export let fontFamilyGroupTwo: string;
-
-  export let fontSize: number;
-
-  export let lineHeight: number;
-
-  export let textIndentation: number;
-
-  export let textMarginValue: number;
 
   export let blurImage: boolean;
 
@@ -91,36 +60,16 @@
 
   export let furiganaStyle: FuriganaStyle;
 
-  export let writingMode: WritingMode;
-
-  export let enableFontKerning: boolean;
-
-  export let enableFontVPAL: boolean;
-
-  export let verticalTextOrientation: VerticalTextOrientation;
-
-  export let prioritizeReaderStyles: boolean;
-
-  export let enableTextJustification: boolean;
-
-  export let enableTextWrapPretty: boolean;
-
   export let hoverFocusEnabled: boolean;
 
   export let annotationHoverEnabled: boolean;
 
   export let annotationHoverDelay: number;
 
-  export let textMarginMode: TextMarginMode;
-
   export let enableReaderWakeLock: boolean;
 
   export let showCharacterCounter: boolean;
   export let preferCharacterRatio: boolean;
-
-  export let secondDimensionMaxValue: number;
-
-  export let firstDimensionMargin: number;
 
   export let swipeThreshold: number;
 
@@ -137,8 +86,6 @@
   export let selectionToBookmarkEnabled: boolean;
 
   export let enableTapEdgeToFlip: boolean;
-
-  export let pageColumns: number;
 
   export let paginationTransitionMode: PaginationTransitionMode;
 
@@ -209,26 +156,6 @@
 
   export let adjustStatisticsAfterIdleTime: boolean;
 
-  $: availableThemes = (
-    browser
-      ? [...Array.from(availableThemesMap.entries()), ...Object.entries($customThemes$)]
-      : Array.from(availableThemesMap.entries())
-  ).map(([theme, option]) => ({
-    theme,
-    option
-  }));
-
-  $: optionsForTheme = availableThemes.map(({ theme, option }) => ({
-    id: theme,
-    text: 'ぁあ',
-    style: {
-      color: option.fontColor,
-      'background-color': option.backgroundColor
-    },
-    thickBorders: true,
-    showIcons: true
-  }));
-
   onDestroy(() => dialogManager.dialogs$.next([]));
 
   const storageSources$ = database.storageSourcesChanged$.pipe(
@@ -258,14 +185,8 @@
   let isSyncingFootnoteRegexTextareaHeight = false;
   const footnoteRegexTextareas = new Set<HTMLTextAreaElement>();
 
-  $: verticalTextOrientationTooltip =
-    verticalTextOrientation === 'mixed'
-      ? 'Rotates the characters of horizontal scripts 90° clockwise'
-      : 'Lays out the characters of horizontal scripts naturally (upright), as well as the glyphs for vertical scripts.';
   $: autoBookmarkTooltip = `If enabled sets a bookmark after ${autoBookmarkTime} seconds without scrolling/page change`;
   $: wakeLockSupported = browser && 'wakeLock' in navigator;
-  $: verticalMode = writingMode === 'vertical-rl';
-  $: fontCacheSupported = browser && 'caches' in window;
   $: switch (furiganaStyle) {
     case FuriganaStyle.Hide:
       furiganaStyleTooltip = 'Always hidden';
@@ -405,290 +326,7 @@
 
 <div class="settings-page-grid">
   {#if activeSettings === 'Reader'}
-    <div class="lg:col-span-2">
-      <SettingsItemGroup title="Theme">
-        <ButtonToggleGroup
-          options={optionsForTheme}
-          bind:selectedOptionId={selectedTheme}
-          on:edit={({ detail }) =>
-            dialogManager.dialogs$.next([
-              {
-                component: SettingsCustomTheme,
-                props: { selectedTheme: detail, existingThemes: optionsForTheme }
-              }
-            ])}
-          on:delete={({ detail }) => {
-            $theme$ = optionsForTheme.filter(({ id }) => id !== detail).at(-1)?.id || 'light-theme';
-            delete $customThemes$[detail];
-            $customThemes$ = { ...$customThemes$ };
-          }}
-        >
-          {#if browser}
-            <button
-              class="setting-toggle-button m-1 p-2 text-lg"
-              on:click={() =>
-                dialogManager.dialogs$.next([
-                  {
-                    component: SettingsCustomTheme,
-                    props: { existingThemes: optionsForTheme }
-                  }
-                ])}
-            >
-              <Fa icon={faPlus} class="mx-2" />
-              <Ripple />
-            </button>
-          {/if}
-        </ButtonToggleGroup>
-      </SettingsItemGroup>
-    </div>
-    <div class="h-full">
-      <SettingsItemGroup title="View mode">
-        <ButtonToggleGroup options={optionsForViewMode} bind:selectedOptionId={viewMode} />
-      </SettingsItemGroup>
-    </div>
-    <SettingsItemGroup title="Font family (Group 1)">
-      <div slot="header" class="flex items-center">
-        <SettingsFontSelector
-          availableFonts={[
-            LocalFont.NOTOSERIFJP,
-            LocalFont.KZUDMINCHO,
-            LocalFont.GENEI,
-            LocalFont.SHIPPORIMINCHO,
-            LocalFont.KLEEONE,
-            LocalFont.KLEEONESEMIBOLD,
-            LocalFont.SERIF
-          ]}
-          bind:fontValue={fontFamilyGroupOne}
-        />
-        {#if fontCacheSupported}
-          <div
-            tabindex="0"
-            role="button"
-            title="Open Custom Font Dialog"
-            class="settings-icon-action settings-icon-action--boxed"
-            on:click={() =>
-              dialogManager.dialogs$.next([
-                {
-                  component: SettingsUserFontDialog,
-                  props: { fontFamily: fontFamilyGroupOne$ }
-                }
-              ])}
-            on:keyup={dummyFn}
-          >
-            <Fa icon={faComputer} />
-          </div>
-        {/if}
-      </div>
-      <input
-        type="text"
-        class={inputClasses}
-        placeholder="Noto Serif JP"
-        bind:value={fontFamilyGroupOne}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup title="Font family (Group 2)">
-      <div slot="header" class="flex items-center">
-        <SettingsFontSelector
-          availableFonts={[LocalFont.NOTOSANSJP, LocalFont.KZUDGOTHIC, LocalFont.SANSSERIF]}
-          bind:fontValue={fontFamilyGroupTwo}
-        />
-        {#if fontCacheSupported}
-          <div
-            tabindex="0"
-            role="button"
-            title="Open Custom Font Dialog"
-            class="settings-icon-action settings-icon-action--boxed"
-            on:click={() =>
-              dialogManager.dialogs$.next([
-                {
-                  component: SettingsUserFontDialog,
-                  props: { fontFamily: fontFamilyGroupTwo$ }
-                }
-              ])}
-            on:keyup={dummyFn}
-          >
-            <Fa icon={faComputer} />
-          </div>
-        {/if}
-      </div>
-      <input
-        type="text"
-        class={inputClasses}
-        placeholder="Noto Sans JP"
-        bind:value={fontFamilyGroupTwo}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup title="Font size">
-      <input
-        type="number"
-        class={inputClasses}
-        step="1"
-        min="1"
-        bind:value={fontSize}
-        on:blur={() => {
-          if (!fontSize || fontSize < 1) fontSize = 20;
-        }}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup title="Line Height">
-      <input
-        type="number"
-        class={inputClasses}
-        step="0.05"
-        min="1"
-        bind:value={lineHeight}
-        on:change={() => {
-          if (!lineHeight || lineHeight < 1) {
-            lineHeight = 1.65;
-          }
-        }}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup
-      title="Paragraph Indentation"
-      tooltip="# of rem added as text indentation of new paragraphs"
-    >
-      <input
-        type="number"
-        class={inputClasses}
-        step=".5"
-        min="0"
-        bind:value={textIndentation}
-        on:blur={() => {
-          textIndentation = Math.max(0, textIndentation || 0);
-        }}
-      />
-    </SettingsItemGroup>
-    {#if textMarginMode === 'manual'}
-      <SettingsItemGroup title="Paragraph Margins" tooltip="# of rem added as margin to paragraphs">
-        <input
-          type="number"
-          class={inputClasses}
-          step=".5"
-          min="0"
-          bind:value={textMarginValue}
-          on:blur={() => {
-            textMarginValue = Math.max(0, textMarginValue || 0);
-          }}
-        />
-      </SettingsItemGroup>
-    {/if}
-    <SettingsItemGroup
-      title={verticalMode ? 'Reader Left/right margin' : 'Reader Top/bottom margin'}
-    >
-      <SettingsDimensionPopover
-        slot="header"
-        isFirstDimension
-        isVertical={verticalMode}
-        bind:dimensionValue={firstDimensionMargin}
-      />
-      <input
-        type="number"
-        class={inputClasses}
-        step="1"
-        min="0"
-        bind:value={firstDimensionMargin}
-        on:blur={() => (firstDimensionMargin = Math.max(0, Math.round(firstDimensionMargin || 0)))}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup title={verticalMode ? 'Reader Max height' : 'Reader Max width'}>
-      <SettingsDimensionPopover
-        slot="header"
-        isVertical={verticalMode}
-        bind:dimensionValue={secondDimensionMaxValue}
-      />
-      <input
-        type="number"
-        class={inputClasses}
-        step="1"
-        min="0"
-        bind:value={secondDimensionMaxValue}
-        on:blur={() =>
-          (secondDimensionMaxValue = Math.max(0, Math.round(secondDimensionMaxValue || 0)))}
-      />
-    </SettingsItemGroup>
-    {#if viewMode === ViewMode.Paginated}
-      <SettingsItemGroup
-        title="Swipe Threshold"
-        tooltip={'Minimum swipe distance in pixels to turn a page in paginated mode'}
-      >
-        <input
-          type="number"
-          step="1"
-          min="10"
-          class={inputClasses}
-          bind:value={swipeThreshold}
-          on:blur={() => {
-            if (swipeThreshold < 10 || typeof swipeThreshold !== 'number') {
-              swipeThreshold = 10;
-            }
-          }}
-        />
-      </SettingsItemGroup>
-    {/if}
-    {#if autoBookmark}
-      <SettingsItemGroup title="Auto Bookmark Time" tooltip={'Time in s for Auto Bookmark'}>
-        <input
-          type="number"
-          step="1"
-          min="1"
-          class={inputClasses}
-          bind:value={autoBookmarkTime}
-          on:blur={() => {
-            if (autoBookmarkTime < 1 || typeof autoBookmarkTime !== 'number') {
-              autoBookmarkTime = 3;
-            }
-          }}
-        />
-      </SettingsItemGroup>
-    {/if}
-    <SettingsItemGroup title="Writing mode">
-      <ButtonToggleGroup options={optionsForWritingMode} bind:selectedOptionId={writingMode} />
-    </SettingsItemGroup>
-    {#if verticalMode}
-      <SettingsItemGroup
-        title="Enable Font Kerning"
-        tooltip={'Can lead to better visual balance for vertical spacing of text if font and browser supports it'}
-      >
-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontKerning} />
-      </SettingsItemGroup>
-      <SettingsItemGroup
-        title="Enable VPAL"
-        tooltip={'Can lead to more natural spacing for vertically laid-out text if font and browser supports it'}
-      >
-        <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableFontVPAL} />
-      </SettingsItemGroup>
-      <SettingsItemGroup title="Text Orientation" tooltip={verticalTextOrientationTooltip}>
-        <ButtonToggleGroup
-          options={optionsForVerticalTextOrientation}
-          bind:selectedOptionId={verticalTextOrientation}
-        />
-      </SettingsItemGroup>
-    {/if}
-    <SettingsItemGroup
-      title="Prioritize Reader Styles"
-      tooltip={'When enabled the "important" declaration is added to certain rules like margins or justification which makes it more likely to be applied in case of conflicting book styles'}
-    >
-      <ButtonToggleGroup
-        options={optionsForToggle}
-        bind:selectedOptionId={prioritizeReaderStyles}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup
-      title="Enable Text Justification"
-      tooltip={'When enabled the reader adds styles to justify text content of paragraphs'}
-    >
-      <ButtonToggleGroup
-        options={optionsForToggle}
-        bind:selectedOptionId={enableTextJustification}
-      />
-    </SettingsItemGroup>
-    <SettingsItemGroup
-      title="Enable Pretty Text Wrap"
-      tooltip={'When enabled the reader adds the pretty text wrap style to supported browsers'}
-    >
-      <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableTextWrapPretty} />
-    </SettingsItemGroup>
+    <SettingsAppearance />
     <SettingsItemGroup
       title="Hover Focus"
       tooltip={'When enabled hovering a paragraph dims surrounding paragraphs. The reader pauses focus changes while dictionary popups are visible'}
@@ -728,15 +366,6 @@
         />
       </SettingsItemGroup>
     {/if}
-    <SettingsItemGroup
-      title="Paragraph Margin Mode"
-      tooltip={'When set to manual it allows to specify a margin value which should be applied to paragraphs'}
-    >
-      <ButtonToggleGroup
-        options={optionsForTextMarginMode}
-        bind:selectedOptionId={textMarginMode}
-      />
-    </SettingsItemGroup>
     {#if wakeLockSupported}
       <SettingsItemGroup
         title="Keep Screen Awake"
@@ -789,6 +418,22 @@
     <SettingsItemGroup title="Auto Bookmark" tooltip={autoBookmarkTooltip}>
       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={autoBookmark} />
     </SettingsItemGroup>
+    {#if autoBookmark}
+      <SettingsItemGroup title="Auto Bookmark Time" tooltip={'Time in s for Auto Bookmark'}>
+        <input
+          type="number"
+          step="1"
+          min="1"
+          class={inputClasses}
+          bind:value={autoBookmarkTime}
+          on:blur={() => {
+            if (autoBookmarkTime < 1 || typeof autoBookmarkTime !== 'number') {
+              autoBookmarkTime = 3;
+            }
+          }}
+        />
+      </SettingsItemGroup>
+    {/if}
     <SettingsItemGroup title="Blur image">
       <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={blurImage} />
     </SettingsItemGroup>
@@ -873,27 +518,29 @@
       >
         <ButtonToggleGroup options={optionsForToggle} bind:selectedOptionId={enableTapEdgeToFlip} />
       </SettingsItemGroup>
+      <SettingsItemGroup
+        title="Swipe Threshold"
+        tooltip={'Minimum swipe distance in pixels to turn a page in paginated mode'}
+      >
+        <input
+          type="number"
+          step="1"
+          min="10"
+          class={inputClasses}
+          bind:value={swipeThreshold}
+          on:blur={() => {
+            if (swipeThreshold < 10 || typeof swipeThreshold !== 'number') {
+              swipeThreshold = 10;
+            }
+          }}
+        />
+      </SettingsItemGroup>
       <SettingsItemGroup title="Pagination style">
         <ButtonToggleGroup
           options={optionsForPaginationTransitionMode}
           bind:selectedOptionId={paginationTransitionMode}
         />
       </SettingsItemGroup>
-      {#if !verticalMode}
-        <SettingsItemGroup
-          title="Page Columns"
-          tooltip="Number of text columns. Set to 0 to fit columns to the screen."
-        >
-          <input
-            type="number"
-            class={inputClasses}
-            step="1"
-            min="0"
-            bind:value={pageColumns}
-            on:blur={() => (pageColumns = Math.max(0, Math.round(pageColumns || 0)))}
-          />
-        </SettingsItemGroup>
-      {/if}
     {/if}
   {:else if activeSettings === 'Sound'}
     <SettingsSounds />

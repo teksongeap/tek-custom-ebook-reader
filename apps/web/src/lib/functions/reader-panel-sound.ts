@@ -4,7 +4,7 @@
  * All rights reserved.
  */
 
-type ReaderPanel = 'contents' | 'search' | 'annotations' | 'tracker';
+type ReaderPanel = 'contents' | 'search' | 'annotations' | 'tracker' | 'appearance';
 
 /** The same panel gestures share cues, with a jump replacing its resulting close. */
 export function createReaderPanelSound(play: (cue: 'open' | 'close' | 'navigate') => void) {

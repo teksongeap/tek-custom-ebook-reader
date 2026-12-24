@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import {
     faChevronLeft,
     faChevronRight,
@@ -637,7 +638,8 @@
     <div class="mx-6">{statisticsSummaryPageLabel}</div>
     <div
       slot="content"
-      class="max-h-32 w-32 p-2 flex flex-col overflow-auto"
+      class="relative max-h-32 w-32 p-2 flex flex-col"
+      use:menuScroll
       bind:this={statisticsSummaryPagesContainer}
     >
       {#each statisticsSummaryPages as statisticsSummaryPage, pageIndex (statisticsSummaryPage)}

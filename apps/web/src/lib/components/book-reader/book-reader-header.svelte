@@ -40,6 +40,8 @@
   export let backgroundColor = '';
   export let annotationCount = 0;
   export let isFinished = false;
+  export let appearanceOpen = false;
+  export let appearanceReady = false;
 
   const dispatch = createEventDispatcher<{
     tocClick: void;
@@ -58,6 +60,7 @@
     annotationsClick: void;
     searchClick: void;
     settingsClick: void;
+    appearanceClick: void;
     domainHintClick: void;
     bookManagerClick: void;
     hideControls: void;
@@ -193,6 +196,18 @@
     <span class="reader-header-title reader-toolbar-title" title={bookTitle}>{bookTitle}</span>
     <div class="reader-toolbar-actions" role="group" aria-label="Reader settings and display">
       <SoundToggle />
+      <button
+        type="button"
+        class="app-toolbar-button font-serif text-lg"
+        class:app-toolbar-button--active={appearanceOpen}
+        title="Appearance"
+        aria-label="Appearance"
+        aria-haspopup="dialog"
+        aria-expanded={appearanceOpen}
+        disabled={!appearanceReady}
+        data-sound="none"
+        on:click={() => dispatch('appearanceClick')}>Aa</button
+      >
       <button
         type="button"
         class="app-toolbar-button"

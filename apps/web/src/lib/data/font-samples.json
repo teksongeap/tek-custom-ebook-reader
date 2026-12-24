@@ -1,0 +1,154 @@
+[
+  {
+    "value": "ja",
+    "label": "Japanese",
+    "word": "春の風",
+    "chapter": "第一章　海辺の町",
+    "opening": "窓を開けると、海の匂いがした。",
+    "highlight": "海の匂い",
+    "closing": "遠くで船の汽笛が鳴り、朝の光が部屋に差し込んだ。",
+    "swatch": "あ"
+  },
+  {
+    "value": "en",
+    "label": "English",
+    "word": "Breeze",
+    "chapter": "Chapter One · By the Sea",
+    "opening": "I opened the window and caught the scent of the sea.",
+    "highlight": "the sea",
+    "closing": " A ship’s horn sounded in the distance as morning light filled the room.",
+    "swatch": "Aa"
+  },
+  {
+    "value": "zh-Hans",
+    "label": "Chinese (Simplified)",
+    "shortLabel": "简体中文",
+    "word": "春风",
+    "chapter": "第一章　海边的小镇",
+    "opening": "推开窗，一股海的气息扑面而来。",
+    "highlight": "海的气息",
+    "closing": "远处传来轮船的汽笛声，晨光洒进了房间。",
+    "swatch": "风"
+  },
+  {
+    "value": "zh-Hant",
+    "label": "Chinese (Traditional)",
+    "shortLabel": "繁體中文",
+    "word": "春風",
+    "chapter": "第一章　海邊的小鎮",
+    "opening": "推開窗，一股海的氣息撲面而來。",
+    "highlight": "海的氣息",
+    "closing": "遠處傳來輪船的汽笛聲，晨光灑進了房間。",
+    "swatch": "風"
+  },
+  {
+    "value": "ko",
+    "label": "Korean",
+    "word": "봄바람",
+    "chapter": "제1장　바닷가 마을",
+    "opening": "창문을 열자 바다 냄새가 났다.",
+    "highlight": "바다 냄새",
+    "closing": " 멀리서 뱃고동 소리가 들리고 아침 햇살이 방 안에 비쳤다.",
+    "swatch": "가"
+  },
+  {
+    "value": "ar",
+    "label": "Arabic",
+    "word": "نسيم",
+    "chapter": "الفصل الأول · بلدة على الساحل",
+    "opening": "فتحت النافذة فشممت رائحة البحر.",
+    "highlight": "رائحة البحر",
+    "closing": " دوّى بوق سفينة من بعيد وملأ ضوء الصباح الغرفة.",
+    "swatch": "أب"
+  },
+  {
+    "value": "fr",
+    "label": "French",
+    "word": "Brise",
+    "chapter": "Chapitre I · Au bord de la mer",
+    "opening": "En ouvrant la fenêtre, j’ai senti l’odeur de la mer.",
+    "highlight": "la mer",
+    "closing": " Au loin, la sirène d’un bateau a retenti. La lumière du matin a envahi la chambre.",
+    "swatch": "Éé"
+  },
+  {
+    "value": "de",
+    "label": "German",
+    "word": "Brise",
+    "chapter": "Kapitel 1 · Am Meer",
+    "opening": "Als ich das Fenster öffnete, roch es nach Meer.",
+    "highlight": "Meer",
+    "closing": " In der Ferne ertönte ein Schiffshorn und das Morgenlicht fiel ins Zimmer.",
+    "swatch": "Ää"
+  },
+  {
+    "value": "it",
+    "label": "Italian",
+    "word": "Brezza",
+    "chapter": "Capitolo 1 · In riva al mare",
+    "opening": "Aprii la finestra e sentii il profumo del mare.",
+    "highlight": "mare",
+    "closing": " In lontananza risuonò la sirena di una nave e la luce del mattino inondò la stanza.",
+    "swatch": "Èè"
+  },
+  {
+    "value": "km",
+    "label": "Khmer",
+    "word": "ខ្យល់",
+    "chapter": "ជំពូកទី១ · ទីក្រុងមាត់សមុទ្រ",
+    "opening": "ពេលខ្ញុំបើកបង្អួច ខ្ញុំធុំក្លិនសមុទ្រ។",
+    "highlight": "សមុទ្រ",
+    "closing": " សំឡេងស៊ីរ៉ែនកប៉ាល់បន្លឺឡើងពីចម្ងាយ ហើយពន្លឺពេលព្រឹកបានចាំងចូលក្នុងបន្ទប់។",
+    "swatch": "ក"
+  },
+  {
+    "value": "pt",
+    "label": "Portuguese",
+    "word": "Brisa",
+    "chapter": "Capítulo 1 · À beira-mar",
+    "opening": "Abri a janela e senti o cheiro do mar.",
+    "highlight": "mar",
+    "closing": " Ao longe, soou a sirene de um navio e a luz da manhã inundou o quarto.",
+    "swatch": "Ãã"
+  },
+  {
+    "value": "ru",
+    "label": "Russian",
+    "word": "Ветер",
+    "chapter": "Глава 1 · У моря",
+    "opening": "Я открыл окно и почувствовал запах моря.",
+    "highlight": "моря",
+    "closing": " Вдалеке раздался гудок корабля, и утренний свет залил комнату.",
+    "swatch": "Яя"
+  },
+  {
+    "value": "es",
+    "label": "Spanish",
+    "word": "Brisa",
+    "chapter": "Capítulo 1 · Junto al mar",
+    "opening": "Abrí la ventana y sentí el olor del mar.",
+    "highlight": "mar",
+    "closing": " A lo lejos sonó la sirena de un barco y la luz de la mañana llenó la habitación.",
+    "swatch": "Ññ"
+  },
+  {
+    "value": "th",
+    "label": "Thai",
+    "word": "สายลม",
+    "chapter": "บทที่ ๑ · เมืองริมทะเล",
+    "opening": "เมื่อเปิดหน้าต่าง ฉันก็ได้กลิ่นทะเล",
+    "highlight": "ทะเล",
+    "closing": " เสียงหวูดเรือดังมาจากที่ไกล ๆ แสงยามเช้าส่องเข้ามาในห้อง",
+    "swatch": "ก"
+  },
+  {
+    "value": "vi",
+    "label": "Vietnamese",
+    "word": "Gió",
+    "chapter": "Chương 1 · Thị trấn ven biển",
+    "opening": "Mở cửa sổ ra, tôi ngửi thấy mùi biển.",
+    "highlight": "biển",
+    "closing": " Tiếng còi tàu vang lên từ xa và ánh nắng ban mai tràn vào phòng.",
+    "swatch": "Ăă"
+  }
+]

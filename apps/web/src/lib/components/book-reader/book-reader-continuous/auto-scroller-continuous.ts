@@ -61,7 +61,7 @@ export class AutoScrollerContinuous implements AutoScroller {
       .subscribe((scrollVal) => {
         let scrollDirection: 'left' | 'top' = 'top';
 
-        if (verticalMode) {
+        if (this.verticalMode) {
           scrollDirection = 'left';
         }
         document.documentElement.scrollBy({

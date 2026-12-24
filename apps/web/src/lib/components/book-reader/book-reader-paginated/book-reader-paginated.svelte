@@ -19,7 +19,6 @@
   import { getCharacterCount } from '$lib/functions/get-character-count';
   import {
     disableWheelNavigation$,
-    firstDimensionMargin$,
     selectionToBookmarkEnabled$,
     skipKeyDownListener$,
     swipeThreshold$,
@@ -47,7 +46,6 @@
   import ReaderLoadingScreen from '../reader-loading-screen.svelte';
   import {
     BehaviorSubject,
-    combineLatest,
     debounceTime,
     distinctUntilChanged,
     filter,
@@ -56,7 +54,6 @@
     merge,
     skip,
     Subject,
-    switchMap,
     take,
     takeUntil,
     throttleTime
@@ -129,6 +126,9 @@
   export let furiganaStyle: FuriganaStyle;
 
   export let loadingState: boolean;
+
+  export let appearancePosition: BooksDbBookmarkData | undefined;
+  let initialPosition = appearancePosition;
 
   export let bookmarkData: Promise<BooksDbBookmarkData | undefined>;
 
@@ -225,7 +225,7 @@
 
   let bookmarkRightAdjustment: string | undefined;
 
-  let fontLoadAttempt = 0;
+  let fontLoad: AbortController | undefined;
 
   let currentSectionId = '';
 
@@ -253,10 +253,6 @@
 
   let activeTocLayoutKey = '';
 
-  const width$ = new Subject<number>();
-
-  const height$ = new Subject<number>();
-
   const sectionIndex$ = new BehaviorSubject<number>(-1);
 
   const pageChange$ = new Subject<boolean>();
@@ -264,8 +260,6 @@
   const virtualScrollPos$ = new BehaviorSubject(0);
 
   const sectionRenderComplete$ = new Subject<number>();
-
-  const sectionReady$ = new Subject<SectionCharacterStatsCalculator>();
 
   const sectionReadyWithIndex$ = new Subject<{
     index: number;
@@ -289,10 +283,6 @@
     useExploredCharCount = false;
     updateBookmarkScreen(data);
   });
-
-  $: if (width) width$.next(width);
-
-  $: if (height) height$.next(height);
 
   $: columnCount = verticalMode ? 1 : pageColumns || Math.ceil(width / 1000);
 
@@ -363,30 +353,18 @@
     }
   }
 
-  $: {
-    if (contentEl && motionEl && scrollEl && tailSpacerEl && sections) {
-      setPageManager(
-        new PageManagerPaginated(
-          contentEl,
-          scrollEl,
-          tailSpacerEl,
-          sections.map((section) => section.id),
-          sectionIndex$,
-          virtualScrollPos$,
-          width,
-          height,
-          gap,
-          columnCount,
-          verticalMode,
-          paginationTransitionMode,
-          pageChange$,
-          sectionRenderComplete$,
-          pageBleed,
-          motionEl
-        )
-      );
-    }
+  $: if (contentEl && motionEl && scrollEl && tailSpacerEl) {
+    initializePageManager(
+      contentEl,
+      scrollEl,
+      tailSpacerEl,
+      motionEl,
+      sections,
+      paginationTransitionMode
+    );
   }
+
+  $: concretePageManager?.updateLayout(width, height, columnCount, verticalMode, pageBleed);
 
   $: {
     if (calculator && calculator === preparedCalculator && width && height && !loadingState) {
@@ -650,7 +628,7 @@
     contentRevision += 1;
     document.removeEventListener('ttu-action', handleAction, false);
     sectionNavigator = undefined;
-    fontLoadAttempt += 1;
+    fontLoad?.abort();
     clearWheelNavigationLock();
 
     document.body.classList.remove(cssClassOverflowHidden);
@@ -663,26 +641,6 @@
     destroy$.next();
     destroy$.complete();
   });
-
-  combineLatest([width$, height$])
-    .pipe(
-      skip(1),
-      switchMap(() => sectionReady$.pipe(take(1))),
-      takeUntil(destroy$)
-    )
-    .subscribe(() => {
-      if (!calculator || !concretePageManager) return;
-
-      concretePageManager.scrollTo(0, false);
-      calculator.updateParagraphPos();
-
-      const scrollPos = calculator.getScrollPosByCharCount(previousIntendedCount);
-
-      if (scrollPos < 0) return;
-
-      concretePageManager.scrollTo(scrollPos, false);
-      isResizing = false;
-    });
 
   pageChange$.pipe(takeUntil(destroy$)).subscribe((isUser) => {
     if (!calculator) return;
@@ -832,14 +790,38 @@
     });
   }
 
-  function setPageManager(nextPageManager: PageManagerPaginated) {
+  function initializePageManager(
+    content: HTMLElement,
+    scroller: HTMLElement,
+    spacer: HTMLElement,
+    motion: HTMLElement,
+    book: ReaderSection[],
+    transition: PaginationTransitionMode
+  ) {
     sectionJumpToken += 1;
     sectionJumpPending = false;
     clearActiveTocTargetCache();
     cancelActiveTocFrame();
     concretePageManager?.destroy();
-    concretePageManager = nextPageManager;
-    pageManager = nextPageManager;
+    concretePageManager = new PageManagerPaginated(
+      content,
+      scroller,
+      spacer,
+      book.map((section) => section.id),
+      sectionIndex$,
+      virtualScrollPos$,
+      width,
+      height,
+      gap,
+      columnCount,
+      verticalMode,
+      transition,
+      pageChange$,
+      sectionRenderComplete$,
+      pageBleed,
+      motion
+    );
+    pageManager = concretePageManager;
   }
 
   function lockWheelNavigation() {
@@ -1001,12 +983,14 @@
     previousIntendedCount = 0;
     bookCharCount = nextCalculator.charCount;
 
-    const activeFontLoadAttempt = ++fontLoadAttempt;
+    fontLoad?.abort();
+    fontLoad = new AbortController();
+    const { signal } = fontLoad;
     const timeout = isStoredFont(fontFamilyGroupOne, $userFonts$) ? 30000 : 10000;
 
-    void waitForReaderFontLoad(fontSize, fontFamilyGroupOne, timeout)
+    void waitForReaderFontLoad(fontSize, fontFamilyGroupOne, timeout, signal)
       .then((result) => {
-        if (activeFontLoadAttempt !== fontLoadAttempt) {
+        if (signal.aborted) {
           return;
         }
 
@@ -1017,7 +1001,7 @@
         triggerContentChange(nextCalculator, loadedSectionIndex);
       })
       .catch((error: any) => {
-        if (activeFontLoadAttempt !== fontLoadAttempt) {
+        if (signal.aborted) {
           return;
         }
 
@@ -1068,9 +1052,21 @@
       return;
     }
 
-    _calculator.updateParagraphPos();
+    // Live edits have a single scheduled measurement after the viewport settles.
+    if (allowDisplay && appearancePosition) return;
+    const resize = allowDisplay && !scrollWhenReady && !restoringPosition && concretePageManager;
+    if (resize) resize.resetForMeasurement();
+    _calculator.updateParagraphPos(verticalMode);
+    if (resize) {
+      // The count at a section boundary also belongs to the next section.
+      // Stay on the last page of the section that was actually resized.
+      const scrollPos = _calculator.isCurrentSectionEnd(previousIntendedCount)
+        ? resize.getLastBookmarkPosition()
+        : _calculator.getScrollPosByCharCount(previousIntendedCount);
+      if (scrollPos >= 0) resize.scrollToBookmarkPosition(scrollPos, false);
+      isResizing = false;
+    }
     exploredCharCount = _calculator.calcExploredCharCount(customReadingPointRange);
-    sectionReady$.next(_calculator);
     sectionReadyWithIndex$.next({
       index: sectionIndex,
       calculator: _calculator
@@ -1083,7 +1079,8 @@
       restoringPosition = true;
       const revision = contentRevision;
       try {
-        const data = await bookmarkData;
+        const data = initialPosition ?? (await bookmarkData);
+        initialPosition = undefined;
         if (revision !== contentRevision) return;
         if (data && bookmarkManager) {
           exploredCharCount = data.exploredCharCount || 0;
@@ -1110,6 +1107,15 @@
     ) {
       allowDisplay = true;
     }
+  }
+
+  export function reflow(position: BooksDbBookmarkData) {
+    if (!allowDisplay || !calculator || !concretePageManager || !bookmarkManager) return;
+    clearActiveTocTargetCache();
+    concretePageManager.resetForMeasurement();
+    calculator.updateParagraphPos(verticalMode);
+    isResizing = false;
+    void bookmarkManager.scrollToBookmark(position);
   }
 
   function updateBookmarkScreen(data: BooksDbBookmarkData | undefined) {
@@ -1370,12 +1376,12 @@
   function setDefaultBookmarkPositions(dimensionAdjustment: number) {
     if (verticalMode) {
       bookmarkTopAdjustment = dimensionAdjustment ? `${dimensionAdjustment}px` : '0.5rem';
-      bookmarkLeftAdjustment = $firstDimensionMargin$
-        ? `${width - $firstDimensionMargin$}px`
+      bookmarkLeftAdjustment = firstDimensionMargin
+        ? `${width - firstDimensionMargin}px`
         : undefined;
-      bookmarkRightAdjustment = $firstDimensionMargin$ ? undefined : '0.75rem';
+      bookmarkRightAdjustment = firstDimensionMargin ? undefined : '0.75rem';
     } else {
-      bookmarkTopAdjustment = $firstDimensionMargin$ ? `${$firstDimensionMargin$}px` : '0.5rem';
+      bookmarkTopAdjustment = firstDimensionMargin ? `${firstDimensionMargin}px` : '0.5rem';
       bookmarkLeftAdjustment = dimensionAdjustment
         ? `calc(${dimensionAdjustment}px + 0.75rem)`
         : '0.75rem';

@@ -25,14 +25,14 @@ export class CharacterStatsCalculator {
 
   private readonly paragraphs: Node[];
 
-  private paragraphPosToAccCharCount = new Map<number, number>();
+  private readonly paragraphPosToAccCharCount = new Map<number, number>();
 
   private forcedInitTimer: number | undefined;
 
   constructor(
     public readonly containerEl: HTMLElement,
-    private readonly axis: 'horizontal' | 'vertical',
-    public readonly direction: 'ltr' | 'rtl',
+    private axis: 'horizontal' | 'vertical',
+    public direction: 'ltr' | 'rtl',
     private readonly scrollEl: HTMLElement,
     private readonly document: Document
   ) {
@@ -67,7 +67,9 @@ export class CharacterStatsCalculator {
     this.forcedInitTimer = undefined;
   }
 
-  updateParagraphPos(scrollPos = 0) {
+  updateParagraphPos(scrollPos = 0, axis = this.axis, direction = this.direction) {
+    this.axis = axis;
+    this.direction = direction;
     window.clearTimeout(this.forcedInitTimer);
     const scrollElRect = getReaderViewportRect(this.scrollEl);
     const scrollElRight = formatPos(
@@ -80,38 +82,24 @@ export class CharacterStatsCalculator {
         ''
       )
     );
-    const paragraphPosToIndices = new Map<number, number[]>();
-    for (let i = 0; i < this.paragraphs.length; i += 1) {
-      const node = this.paragraphs[i];
+    // A Range is live. Reuse it within this pass and release it afterwards.
+    const range = this.document.createRange();
+    const vertical = this.verticalMode;
+    this.paragraphPosToAccCharCount.clear();
+    for (let i = 0; i < this.paragraphs.length; i++) {
+      range.selectNode(this.paragraphs[i]);
+      const rect = range.getBoundingClientRect();
+      const size = vertical ? rect.width : rect.height;
+      const end = formatPos(vertical ? rect.left : rect.bottom, this.direction);
+      const position =
+        size <= 0
+          ? this.paragraphPos[i - 1] || 0
+          : end - scrollElRight - dimensionAdjustment + scrollPos;
+      this.paragraphPos[i] = position;
 
-      const nodeRect = getNodeBoundingRect(this.document, node);
-
-      const getParagraphPos = () => {
-        const paragraphSize = this.verticalMode ? nodeRect.width : nodeRect.height;
-        if (paragraphSize <= 0) {
-          return this.paragraphPos[i - 1] || 0;
-        }
-        const nodeLeft = formatPos(
-          this.verticalMode ? nodeRect.left : nodeRect.bottom,
-          this.direction
-        );
-
-        return nodeLeft - scrollElRight - dimensionAdjustment + scrollPos;
-      };
-      const paragraphPos = getParagraphPos();
-      this.paragraphPos[i] = paragraphPos;
-
-      const indices = paragraphPosToIndices.get(paragraphPos) || [];
-      paragraphPosToIndices.set(paragraphPos, indices);
-      indices.push(i);
+      // Counts are cumulative, so the last node at a position always has the largest count.
+      this.paragraphPosToAccCharCount.set(position, this.accumulatedCharCount[i]);
     }
-
-    this.paragraphPosToAccCharCount = new Map(
-      Array.from(paragraphPosToIndices.entries()).map(([paragraphPos, indices]) => [
-        paragraphPos,
-        Math.max(...indices.map((i) => this.accumulatedCharCount[i]))
-      ])
-    );
   }
 
   calcExploredCharCount(customReadingPointScrollOffset = 0) {

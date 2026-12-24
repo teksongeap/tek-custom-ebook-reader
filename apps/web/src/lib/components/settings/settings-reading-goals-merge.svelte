@@ -328,7 +328,7 @@
       </div>
     {/if}
     {#if readingGoalToReplaceMessage}
-      <details class="cursor-pointer max-h-[6rem] sm:max-h-[10rem] overflow-auto mt-4">
+      <details class="cursor-pointer mt-4">
         <summary>{readingGoalToReplaceMessage}</summary>
         {#each readingGoalsToReplace as goalToReplace (goalToReplace.goalStartDate)}
           <div class="my-2 p-1">

@@ -70,3 +70,15 @@ export function getUserFontFormat(fileName: string) {
 
   return userFontFormatsByExtension[extension] || '';
 }
+
+export const primaryFonts = [
+  LocalFont.NOTOSERIFJP,
+  LocalFont.KZUDMINCHO,
+  LocalFont.GENEI,
+  LocalFont.SHIPPORIMINCHO,
+  LocalFont.KLEEONE,
+  LocalFont.KLEEONESEMIBOLD,
+  LocalFont.SERIF
+];
+
+export const secondaryFonts = [LocalFont.NOTOSANSJP, LocalFont.KZUDGOTHIC, LocalFont.SANSSERIF];

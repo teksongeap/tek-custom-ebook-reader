@@ -17,6 +17,7 @@
     fontFamilyGroupOne$,
     isOnline$,
     theme$,
+    userFontRulesVersion$,
     userFonts$
   } from '$lib/data/store';
   import { availableThemes, type ThemeOption } from '$lib/data/theme-option';
@@ -158,6 +159,8 @@
       styleElement.appendChild(textNode);
       document.head.append(styleElement);
     }
+    // Recheck open previews after the asynchronous cache reads and CSS registration.
+    $userFontRulesVersion$ = loadToken;
   }
 
   async function getUserFontUrl(userFont: UserFont, fontCache?: Cache) {
@@ -184,6 +187,7 @@
     }
 
     document.getElementById(userFontsCacheName)?.remove();
+    $userFontRulesVersion$ = userFontLoadToken;
     revokeObjectUrls(userFontObjectUrls);
     revokeObjectUrls(objectUrls);
     userFontObjectUrls = [];

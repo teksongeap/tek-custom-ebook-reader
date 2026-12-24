@@ -1,272 +1,181 @@
 <script lang="ts">
-  import type { ToggleOption } from '$lib/components/button-toggle-group/toggle-option';
-  import DialogTemplate from '$lib/components/dialog-template.svelte';
-  import Ripple from '$lib/components/ripple.svelte';
-  import SettingsCustomThemeInput from '$lib/components/settings/settings-custom-theme-input.svelte';
-  import { buttonClasses, inputClasses } from '$lib/css-classes';
+  import AppSelect from '$lib/components/app-select.svelte';
+  import Modal from '../modal.svelte';
+  import SettingsCustomThemeInput from './settings-custom-theme-input.svelte';
+  import SettingsReadingSample from './settings-reading-sample.svelte';
   import { customThemes$, theme$ } from '$lib/data/store';
-  import { availableThemes, type CustomThemeValue, type ThemeOption } from '$lib/data/theme-option';
-  import { createEventDispatcher, onMount } from 'svelte';
+  import { availableThemes, themeLabel } from '$lib/data/theme-option';
 
-  export let selectedTheme: string;
-  export let existingThemes: ToggleOption<string>[] = [];
+  export let selectedTheme = '';
+  let modal: Modal;
+  let confirmDelete = false;
+  const themes = new Map([...availableThemes, ...Object.entries($customThemes$)]);
+  let base = selectedTheme || $theme$;
+  let name = selectedTheme;
 
-  const dispatch = createEventDispatcher<{
-    close: void;
-  }>();
-
-  let customTheme: Record<keyof ThemeOption, CustomThemeValue> = {
-    fontColor: { hexExpression: '#ffffff', alphaValue: 1, rgbaExpression: 'rgba(255,255,255,1)' },
-    backgroundColor: {
-      hexExpression: '#000000',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(0,0,0,1)'
-    },
-    selectionFontColor: {
-      hexExpression: '#ffffff',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(255,255,255,1)'
-    },
-    selectionBackgroundColor: {
-      hexExpression: '#2a62b8',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(42,98,184,1)'
-    },
-    hintFuriganaShadowColor: {
-      hexExpression: '#ffffff',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(255,255,255,1)'
-    },
-    hintFuriganaFontColor: {
-      hexExpression: '#ffffff',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(255,255,255,1)'
-    },
-    tooltipTextFontColor: {
-      hexExpression: '#ffffff',
-      alphaValue: 1,
-      rgbaExpression: 'rgba(255,255,255,1)'
-    }
-  };
-
-  let themeToCopy = existingThemes[0].id;
-  let themeName = '';
-  let themeNameElm: HTMLInputElement;
-
-  $: themeStyle = `color: ${customTheme.fontColor.rgbaExpression}; background-color: ${customTheme.backgroundColor.rgbaExpression}`;
-
-  onMount(() => {
-    const existingThemeObject = $customThemes$[selectedTheme];
-
-    if (!existingThemeObject) {
-      return;
-    }
-
-    customTheme = getThemeData(existingThemeObject);
-    themeName = selectedTheme;
-  });
-
-  function getThemeData(referenceObject: ThemeOption): Record<keyof ThemeOption, CustomThemeValue> {
-    const result: any = {};
-    const entries = [...Object.entries(referenceObject)];
-
-    for (let index = 0, { length } = entries; index < length; index += 1) {
-      const [key, value] = entries[index];
-      const [r, g, b, a] = (value.match(/rgba\((.+)\)/)?.[1] || '0,0,0,1')
-        .split(',')
-        .map((x: string) => parseFloat(x.trim()));
-
-      result[key as keyof ThemeOption] = {
-        hexExpression: `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b
-          .toString(16)
-          .padStart(2, '0')}`,
-        alphaValue: a,
-        rgbaExpression: value
-      };
-    }
-
-    return result;
+  function copyColors(id: string) {
+    return { ...availableThemes.get('light-theme')!, ...themes.get(id) };
   }
 
-  function handleCopyTheme() {
-    copyTheme(availableThemes.get(themeToCopy) || $customThemes$[themeToCopy]);
+  const mainColors = [
+    ['backgroundColor', 'Background'],
+    ['fontColor', 'Text']
+  ] as const;
+  const moreColors = [
+    ['selectionBackgroundColor', 'Selection'],
+    ['selectionFontColor', 'Selected text'],
+    ['hintFuriganaFontColor', 'Furigana hint'],
+    ['hintFuriganaShadowColor', 'Furigana shadow'],
+    ['tooltipTextFontColor', 'Footer']
+  ] as const;
+  let draft = copyColors(base);
+  $: cleanName = name.trim();
+  $: duplicate =
+    cleanName !== selectedTheme &&
+    (themes.has(cleanName) ||
+      [...availableThemes.keys()].some(
+        (id) => themeLabel(id).toLowerCase() === cleanName.toLowerCase()
+      ));
+
+  function remove() {
+    const remaining = { ...$customThemes$ };
+    delete remaining[selectedTheme];
+    if ($theme$ === selectedTheme) $theme$ = 'light-theme';
+    $customThemes$ = remaining;
+    modal.close();
   }
 
-  function handleColorValueChange(
-    event: CustomEvent<{ attribute: keyof ThemeOption; value: string }>
-  ) {
-    const { attribute, value } = event.detail;
-    const entry = customTheme[attribute];
-
-    customTheme = {
-      ...customTheme,
-      ...{
-        [attribute]: {
-          hexExpression: value,
-          alphaValue: entry.alphaValue,
-          rgbaExpression: hexToRGB(value, entry.alphaValue)
-        }
-      }
-    };
-  }
-
-  function handleAlphaValueChange(
-    event: CustomEvent<{ attribute: keyof ThemeOption; value: number }>
-  ) {
-    const { attribute, value } = event.detail;
-    const entry = customTheme[attribute];
-
-    customTheme = {
-      ...customTheme,
-      ...{
-        [attribute]: {
-          hexExpression: entry.hexExpression,
-          alphaValue: value,
-          rgbaExpression: hexToRGB(entry.hexExpression, value)
-        }
-      }
-    };
-  }
-
-  function handleSave() {
-    themeNameElm.setCustomValidity('');
-
-    if (!themeName) {
-      themeNameElm.setCustomValidity('You have to enter a Name!');
-      themeNameElm.reportValidity();
-      return;
-    }
-
-    if (availableThemes.has(themeName)) {
-      themeNameElm.setCustomValidity('This Name is reserved!');
-      themeNameElm.reportValidity();
-      return;
-    }
-
-    const newTheme: any = {};
-    const entries = [...Object.entries(customTheme)];
-
-    for (let index = 0, { length } = entries; index < length; index += 1) {
-      const [key, value] = entries[index];
-
-      newTheme[key] = value.rgbaExpression;
-    }
-
-    if (selectedTheme && selectedTheme !== themeName) {
-      delete $customThemes$[selectedTheme];
-    }
-
-    $customThemes$ = { ...$customThemes$, ...{ [themeName]: newTheme } };
-    $theme$ = themeName;
-    dispatch('close');
-  }
-
-  function copyTheme(theme: Record<keyof ThemeOption, string> | undefined) {
-    if (!theme) {
-      return;
-    }
-
-    customTheme = getThemeData(theme);
-  }
-
-  function hexToRGB(h: string, alpha: number) {
-    let r = '0';
-    let g = '0';
-    let b = '0';
-
-    if (h.length === 4) {
-      r = `0x${h[1]}${h[1]}`;
-      g = `0x${h[2]}${h[2]}`;
-      b = `0x${h[3]}${h[3]}`;
-    } else if (h.length === 7) {
-      r = `0x${h[1]}${h[2]}`;
-      g = `0x${h[3]}${h[4]}`;
-      b = `0x${h[5]}${h[6]}`;
-    }
-
-    return `rgba(${+r},${+g},${+b},${alpha})`;
+  function save() {
+    if (!cleanName || duplicate) return;
+    const next = { ...$customThemes$, [cleanName]: { ...draft } };
+    if (selectedTheme && selectedTheme !== cleanName) delete next[selectedTheme];
+    $customThemes$ = next;
+    $theme$ = cleanName;
+    modal.close();
   }
 </script>
 
-<DialogTemplate>
-  <div slot="content">
-    <div
-      class="grid grid-cols-1 gap-2 items-center overflow-auto max-h-[60vh] sm:grid-cols-[auto_auto_5rem] sm:gap-4"
-    >
-      <select class={`${inputClasses} sm:col-span-2`} bind:value={themeToCopy}>
-        {#each existingThemes as theme (theme.id)}
-          <option value={theme.id}>
-            {theme.id}
-          </option>
-        {/each}
-      </select>
-      <button class={buttonClasses} on:click={handleCopyTheme}
-        >Copy
-        <Ripple />
-      </button>
-      <span class="hidden sm:block">Attribute</span>
-      <span class="hidden sm:block">Color</span>
-      <span class="hidden sm:block">Alpha</span>
-      <SettingsCustomThemeInput
-        label="Font"
-        attribute="fontColor"
-        values={customTheme.fontColor}
-        on:color={handleColorValueChange}
-        on:alpha={handleAlphaValueChange}
-      />
-      <SettingsCustomThemeInput
-        label="Background"
-        attribute="backgroundColor"
-        values={customTheme.backgroundColor}
-        on:color={handleColorValueChange}
-        on:alpha={handleAlphaValueChange}
-      />
-      <SettingsCustomThemeInput
-        label="Furigana Partial Hide Font"
-        attribute="hintFuriganaFontColor"
-        values={customTheme.hintFuriganaFontColor}
-        on:color={handleColorValueChange}
-        on:alpha={handleAlphaValueChange}
-      />
-      <SettingsCustomThemeInput
-        label="Furigana Partial/Full Hide Shadow"
-        attribute="hintFuriganaShadowColor"
-        values={customTheme.hintFuriganaShadowColor}
-        on:color={handleColorValueChange}
-        on:alpha={handleAlphaValueChange}
-      />
-      <SettingsCustomThemeInput
-        label="Footer Font"
-        attribute="tooltipTextFontColor"
-        values={customTheme.tooltipTextFontColor}
-        on:color={handleColorValueChange}
-        on:alpha={handleAlphaValueChange}
-      />
-      <input
-        class={`${inputClasses} sm:col-span-2`}
-        type="text"
-        placeholder="Theme Name"
-        bind:value={themeName}
-        bind:this={themeNameElm}
-      />
-      <button
-        class="setting-toggle-button flex items-center justify-center p-2 text-lg"
-        style={themeStyle}
-      >
-        ぁあ
-        <Ripple />
-      </button>
+<Modal
+  id="theme-editor"
+  title={selectedTheme ? 'Edit theme' : 'New theme'}
+  width="32rem"
+  bind:this={modal}
+  on:close
+>
+  <form id="theme-form" on:submit|preventDefault={save}>
+    <div class="name-fields">
+      <label
+        >Theme name
+        <input
+          class="settings-input"
+          type="text"
+          data-modal-autofocus
+          placeholder="e.g. Evening"
+          bind:value={name}
+          required
+          aria-invalid={duplicate}
+        />
+      </label>
+      <div class="grid gap-1.5">
+        <label for="theme-base">Start from</label>
+        <AppSelect
+          id="theme-base"
+          label="Start from"
+          bind:value={base}
+          options={[...themes.keys()].map((value) => ({ value, label: themeLabel(value) }))}
+          on:change={(e) => (draft = copyColors(e.detail))}
+        />
+      </div>
     </div>
-    <div class="flex mt-4" />
-  </div>
-  <div class="mt-2 flex grow justify-between" slot="footer">
-    <button class={buttonClasses} on:click={() => dispatch('close')}>
-      Cancel
-      <Ripple />
-    </button>
-    <button class={buttonClasses} on:click={handleSave}>
-      Save
-      <Ripple />
-    </button>
-  </div>
-</DialogTemplate>
+    {#if duplicate}<p class="danger" role="alert">That theme name is already in use.</p>{/if}
+    <SettingsReadingSample theme={draft} editing />
+    <div class="colors">
+      {#each mainColors as [key, label]}
+        <SettingsCustomThemeInput
+          {label}
+          value={draft[key]}
+          on:change={({ detail }) => (draft = { ...draft, [key]: detail })}
+        />
+      {/each}
+    </div>
+    <details>
+      <summary>More colors</summary>
+      <div class="colors">
+        {#each moreColors as [key, label]}
+          <SettingsCustomThemeInput
+            {label}
+            value={draft[key]}
+            on:change={({ detail }) => (draft = { ...draft, [key]: detail })}
+          />
+        {/each}
+      </div>
+    </details>
+  </form>
+  <svelte:fragment slot="footer">
+    {#if confirmDelete}
+      <span class="mr-auto text-sm">Delete this theme?</span>
+      <button type="button" class="app-button" on:click={() => (confirmDelete = false)}>Keep</button
+      >
+      <button type="button" class="app-button danger" on:click={remove}>Delete</button>
+    {:else}
+      {#if selectedTheme}
+        <button type="button" class="danger mr-auto text-sm" on:click={() => (confirmDelete = true)}
+          >Delete theme</button
+        >
+      {/if}
+      <button type="button" class="app-button" on:click={() => modal.close()}>Cancel</button>
+      <button
+        class="app-button app-button--primary"
+        type="submit"
+        form="theme-form"
+        disabled={!cleanName || duplicate}>Save theme</button
+      >
+    {/if}
+  </svelte:fragment>
+</Modal>
+
+<style>
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    font-size: 0.875rem;
+  }
+  .name-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .settings-input {
+    display: block;
+    margin-top: 0.375rem;
+    height: 2.625rem;
+  }
+  .colors {
+    display: grid;
+    gap: 0.625rem;
+  }
+  summary {
+    cursor: pointer;
+    padding: 0.25rem 0;
+    font-weight: 600;
+  }
+  details .colors {
+    margin-top: 0.625rem;
+  }
+  .danger {
+    color: var(--app-danger);
+  }
+  @media (max-width: 27rem) {
+    .name-fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-input {
+      font-size: 1rem;
+    }
+    button.app-button {
+      font-size: 0.875rem;
+      padding-inline: 0.625rem;
+    }
+  }
+</style>

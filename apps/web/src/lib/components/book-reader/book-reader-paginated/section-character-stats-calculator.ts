@@ -59,9 +59,13 @@ export class SectionCharacterStatsCalculator {
     });
   }
 
-  updateParagraphPos() {
+  updateParagraphPos(verticalMode = this.verticalMode) {
+    this.verticalMode = verticalMode;
     if (!this.calculator) return;
-    this.calculator.updateParagraphPos(this.virtualScrollPos$.getValue());
+    this.calculator.updateParagraphPos(
+      this.virtualScrollPos$.getValue(),
+      verticalMode ? 'horizontal' : 'vertical'
+    );
   }
 
   calcExploredCharCount(customReadingPointRange: Range | undefined) {
@@ -166,7 +170,7 @@ export class SectionCharacterStatsCalculator {
     }
 
     const progressPerColumn = Math.floor(100 / columns);
-    const toSlice = Math.floor(this.screenSize / columns);
+    const toSlice = Math.max(1, Math.floor(this.screenSize / columns));
     const progressInColumn = (progressPerColumn * rect.bottom) / this.screenSizeMirrored;
 
     let totalProgress = progressInColumn;

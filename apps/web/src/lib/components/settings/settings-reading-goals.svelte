@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppSelect from '$lib/components/app-select.svelte';
   import {
     faCancel,
     faChevronLeft,
@@ -458,19 +459,14 @@
       />
     </div>
     <div class="flex flex-col">
-      Frequency
-      <select
-        class="settings-input"
-        class:cursor-not-allowed={!isInEditMode}
+      <label for="reading-goal-frequency">Frequency</label>
+      <AppSelect
+        id="reading-goal-frequency"
+        label="Frequency"
         disabled={!isInEditMode}
         bind:value={currentReadingGoalFrequency}
-      >
-        {#each readingGoalFrequencies as readingGoalFrequency (readingGoalFrequency.id)}
-          <option value={readingGoalFrequency.id}>
-            {readingGoalFrequency.label}
-          </option>
-        {/each}
-      </select>
+        options={readingGoalFrequencies.map(({ id, label }) => ({ value: id, label }))}
+      />
     </div>
     <div class="flex flex-col">
       Start Date

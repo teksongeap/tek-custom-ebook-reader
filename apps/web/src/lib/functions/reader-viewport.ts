@@ -6,6 +6,20 @@
 
 import { debounceTime, distinctUntilChanged, fromEvent, map, merge, of } from 'rxjs';
 
+export function readerDimensions(
+  across: number,
+  along: number,
+  margin: number,
+  length: number,
+  marginPercent: number,
+  lengthPercent: number
+) {
+  return {
+    margin: marginPercent > 0 ? Math.round((across * Math.min(25, marginPercent)) / 100) : margin,
+    length: lengthPercent > 0 ? Math.round((along * Math.min(100, lengthPercent)) / 100) : length
+  };
+}
+
 /** Popup focus and pinch zoom change the visual viewport without changing page layout. */
 export function observeReaderViewport(target: Window) {
   return merge(of(undefined), fromEvent(target, 'resize').pipe(debounceTime(120))).pipe(

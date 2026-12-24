@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import { browser } from '$app/environment';
   import { popovers } from '$lib/components/popover/popover';
   import { CLOSE_POPOVER } from '$lib/data/events';
@@ -140,6 +141,11 @@
     };
   }
 
+  function scrollActions(node: HTMLElement) {
+    if (node.firstElementChild?.classList.contains('app-menu')) return menuScroll(node);
+    return undefined;
+  }
+
   function getTargetElement(referenceElement?: HTMLElement | Event) {
     let targetElement;
 
@@ -176,6 +182,7 @@
   >
     <div
       style={contentStyles}
+      use:scrollActions
       use:externalClose
       use:clickOutside={({ target }) => {
         if (!(target instanceof Element && target.closest('[data-popover]'))) {

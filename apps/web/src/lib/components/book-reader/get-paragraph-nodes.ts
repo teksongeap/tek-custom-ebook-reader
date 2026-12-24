@@ -6,45 +6,34 @@
 
 import { isNodeGaiji } from '$lib/functions/is-node-gaiji';
 
-export function getParagraphNodes(node: Node) {
-  return getTextNodeOrGaijiNodes(node, (n) => {
-    if (n.nodeName === 'RT') {
-      return false;
-    }
-    const isHidden =
-      n instanceof HTMLElement &&
-      (n.attributes.getNamedItem('aria-hidden') ||
-        n.attributes.getNamedItem('hidden') ||
-        n.attributes.getNamedItem('data-ttu-reader-ui'));
-    if (isHidden) {
-      return false;
-    }
-    return true;
-  }).filter((n) => {
-    if (isNodeGaiji(n)) {
-      return true;
-    }
-    if (n.textContent?.replace(/\s/g, '').length) {
-      return true;
-    }
-    return false;
-  });
-}
+export function getParagraphNodes(root: Node) {
+  const nodes: Node[] = [];
 
-function getTextNodeOrGaijiNodes(node: Node, filterFn: (n: Node) => boolean): Node[] {
-  if (!node.hasChildNodes() || !filterFn(node)) {
-    return [];
+  function visit(node: Node) {
+    if (
+      node.nodeName === 'RT' ||
+      (node instanceof HTMLElement &&
+        (node.attributes.getNamedItem('aria-hidden') ||
+          node.attributes.getNamedItem('hidden') ||
+          node.attributes.getNamedItem('data-ttu-reader-ui')))
+    )
+      return;
+
+    if (node !== root && isNodeGaiji(node)) {
+      nodes.push(node);
+      return;
+    }
+    const children = node.childNodes;
+    for (let i = 0; i < children.length; i++) {
+      const child = children[i];
+      if (child.nodeType === Node.TEXT_NODE) {
+        if (/\S/.test(child.textContent || '')) nodes.push(child);
+      } else {
+        visit(child);
+      }
+    }
   }
 
-  return Array.from(node.childNodes)
-    .flatMap((n) => {
-      if (n.nodeType === Node.TEXT_NODE) {
-        return [n];
-      }
-      if (isNodeGaiji(n)) {
-        return [n];
-      }
-      return getTextNodeOrGaijiNodes(n, filterFn);
-    })
-    .filter(filterFn);
+  visit(root);
+  return nodes;
 }

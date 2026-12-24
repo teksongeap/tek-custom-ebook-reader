@@ -22,6 +22,7 @@
 </script>
 
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import { createEventDispatcher, onMount } from 'svelte';
   import { faXmark } from '@fortawesome/free-solid-svg-icons';
   import Fa from 'svelte-fa';
@@ -105,6 +106,7 @@
   {#if description}<p id={`${id}-description`} class="description">{description}</p>{/if}
   {#if $$slots.default}
     <div
+      use:menuScroll={scrollable && !contained}
       class="modal-body"
       class:modal-body--unscrolled={!scrollable}
       class:modal-body--contained={contained}
@@ -169,10 +171,12 @@
   }
   .modal-body {
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
     margin: 1.25rem -3px 0;
     padding: 3px;
+  }
+  .modal-body:global([data-menu-scroll]) {
+    margin-right: -0.625rem;
+    padding-right: 0.625rem;
   }
   .modal-body--unscrolled {
     display: flex;

@@ -26,20 +26,20 @@ export function getCharacterCount(node: Node) {
 }
 
 function getRawCharacterCount(node: Node) {
-  if (!node.textContent) return 0;
-  return countReadingUnits(node.textContent);
-}
+  const text = node.textContent?.normalize('NFC');
+  if (!text) return 0;
 
-function countReadingUnits(text: string) {
-  return getGraphemeSegments(text.normalize('NFC')).filter(isReadingUnit).length;
-}
-
-function getGraphemeSegments(text: string) {
-  if (!intlSegmenter) {
-    return Array.from(text);
+  let count = 0;
+  if (intlSegmenter) {
+    for (const { segment } of intlSegmenter.segment(text)) {
+      if (isReadingUnit(segment)) count++;
+    }
+  } else {
+    for (const character of text) {
+      if (isReadingUnit(character)) count++;
+    }
   }
-
-  return Array.from(intlSegmenter.segment(text), ({ segment }) => segment);
+  return count;
 }
 
 function isReadingUnit(segment: string) {

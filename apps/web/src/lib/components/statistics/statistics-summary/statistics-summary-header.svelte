@@ -53,7 +53,7 @@
       bind:this={summaryHeaderPopover}
     >
       <div {title}>{selectedOption.label}</div>
-      <div slot="content" class="flex flex-col overflow-auto w-46 p-2">
+      <div slot="content" class="app-menu flex flex-col w-46 p-2">
         {#each options as option (option.key)}
           <button
             class="app-menu-item"

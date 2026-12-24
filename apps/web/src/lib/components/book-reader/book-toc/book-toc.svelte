@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import {
     faChevronDown,
     faChevronLeft,
@@ -505,43 +506,45 @@
     </span>
   </div>
 
-  <div class="book-toc-panel-list">
+  <div class="book-toc-panel-list" use:menuScroll>
     {#if visibleTocItems.length}
-      {#each visibleTocItems as item (item.id)}
-        <div
-          id={getTocItemId(item.id)}
-          class="book-toc-item-row"
-          class:book-toc-item-row--current={item.id === currentTocItemId}
-          style:--toc-depth={item.depth}
-        >
-          {#if item.children.length}
+      <div class="book-toc-items">
+        {#each visibleTocItems as item (item.id)}
+          <div
+            id={getTocItemId(item.id)}
+            class="book-toc-item-row"
+            class:book-toc-item-row--current={item.id === currentTocItemId}
+            style:--toc-depth={item.depth}
+          >
+            {#if item.children.length}
+              <button
+                type="button"
+                data-toc-disclosure
+                class="book-toc-item-disclosure"
+                aria-expanded={isExpanded(item)}
+                aria-label={isExpanded(item) ? 'Collapse section' : 'Expand section'}
+                data-sound="none"
+                on:click|stopPropagation={() => toggleExpanded(item.id)}
+              >
+                <Fa icon={isExpanded(item) ? faChevronDown : faChevronRight} />
+              </button>
+            {:else}
+              <span class="book-toc-item-disclosure book-toc-item-disclosure--placeholder"></span>
+            {/if}
             <button
               type="button"
-              data-toc-disclosure
-              class="book-toc-item-disclosure"
-              aria-expanded={isExpanded(item)}
-              aria-label={isExpanded(item) ? 'Collapse section' : 'Expand section'}
+              class="book-toc-item"
               data-sound="none"
-              on:click|stopPropagation={() => toggleExpanded(item.id)}
+              on:click={() => goToChapter(item, true)}
             >
-              <Fa icon={isExpanded(item) ? faChevronDown : faChevronRight} />
+              <span class="book-toc-item-label">{item.label}</span>
+              {#if formatTocMeta(item)}
+                <span class="book-toc-item-meta">{formatTocMeta(item)}</span>
+              {/if}
             </button>
-          {:else}
-            <span class="book-toc-item-disclosure book-toc-item-disclosure--placeholder"></span>
-          {/if}
-          <button
-            type="button"
-            class="book-toc-item"
-            data-sound="none"
-            on:click={() => goToChapter(item, true)}
-          >
-            <span class="book-toc-item-label">{item.label}</span>
-            {#if formatTocMeta(item)}
-              <span class="book-toc-item-meta">{formatTocMeta(item)}</span>
-            {/if}
-          </button>
-        </div>
-      {/each}
+          </div>
+        {/each}
+      </div>
     {:else}
       <div class="book-toc-panel-empty">
         <div class="book-toc-panel-empty-icon"><Fa icon={faList} /></div>
@@ -704,13 +707,14 @@
   }
 
   .book-toc-panel-list {
-    display: flex;
-    min-height: 0;
     flex: 1 1 auto;
+    padding: 0.75rem;
+  }
+
+  .book-toc-items {
+    display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    overflow: auto;
-    padding: 0.75rem;
   }
 
   .book-toc-item-row {

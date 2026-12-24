@@ -78,9 +78,9 @@
 <section class="library-shelf" aria-labelledby="{id}-heading">
   {#if showHeading}
     <header class:editable>
-      {#if editable}<button class="quiet-button" on:click={() => dispatch('edit')}
-          >Edit collection</button
-        >{/if}
+      <div class="shelf-actions">
+        <slot name="controls" />
+      </div>
       <h2 id="{id}-heading" bind:this={heading}>
         {title}{#if showCount}{' '}<span
             class="library-book-count"
@@ -88,9 +88,9 @@
             >{books.length}</span
           >{/if}
       </h2>
-      <div class="shelf-actions">
-        <slot name="controls" />
-      </div>
+      {#if editable}<button class="quiet-button" on:click={() => dispatch('edit')}
+          >Edit collection</button
+        >{/if}
     </header>
   {:else}
     <h2 class="sr-only" id="{id}-heading" bind:this={heading}>{title}</h2>
@@ -154,21 +154,16 @@
     margin-bottom: 1rem;
   }
   .shelf-actions {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
-    min-width: 0;
-    max-width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.75rem;
-  }
-  .quiet-button {
     grid-column: 1;
     grid-row: 1;
     justify-self: start;
-    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .quiet-button {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
     white-space: nowrap;
   }
   header h2 {
@@ -178,17 +173,18 @@
   }
   @media (max-width: 639px) {
     header {
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: 0.6rem;
     }
     header h2 {
       grid-column: 1 / -1;
     }
-    header.editable .quiet-button {
-      grid-row: 2;
-    }
     header.editable .shelf-actions {
       grid-row: 2;
-      grid-column: 2 / -1;
+    }
+    header.editable .quiet-button {
+      grid-row: 2;
+      grid-column: 2;
     }
   }
   h2 {

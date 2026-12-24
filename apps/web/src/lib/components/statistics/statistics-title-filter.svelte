@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import {
     faCalendar,
     faCalendarXmark,
@@ -178,7 +179,7 @@
   </button>
   <h2 class="font-semibold">Filter titles</h2>
 </div>
-<div class="flex flex-col flex-1 px-4">
+<div class="flex flex-col flex-1 min-h-0 px-4">
   <input
     type="search"
     placeholder="Filter Title"
@@ -233,7 +234,7 @@
       </button>
     {/if}
   </div>
-  <div class="grow mt-8 pl-1 overflow-auto" bind:this={statisticsTitleFilterTableContainerElm}>
+  <div class="grow mt-8 pl-1" use:menuScroll bind:this={statisticsTitleFilterTableContainerElm}>
     {#if filteredTitles.length}
       <div
         class="grid grid-cols-[max-content,auto] gap-x-8 items-center"

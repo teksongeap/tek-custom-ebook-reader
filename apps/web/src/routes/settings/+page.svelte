@@ -20,34 +20,22 @@
     customFootnoteTargetRegexRules$,
     customReadingPointEnabled$,
     disableWheelNavigation$,
-    enableFontVPAL$,
     enableReaderWakeLock$,
     enableTapEdgeToFlip$,
-    enableTextJustification$,
-    enableTextWrapPretty$,
-    enableVerticalFontKerning$,
-    firstDimensionMargin$,
-    fontFamilyGroupOne$,
-    fontFamilyGroupTwo$,
-    fontSize$,
     furiganaStyle$,
     hideFurigana$,
     hideSpoilerImage$,
     hoverFocusEnabled$,
     ignorePublisherFontColors$,
     importHTMLFixMode$,
-    lineHeight$,
     manualBookmark$,
     keepLocalStatisticsOnDeletion$,
     openTrackerOnCompletion$,
     overwriteBookCompletion$,
-    pageColumns$,
     paginationTransitionMode$,
     pauseTrackerOnCustomPointChange$,
-    prioritizeReaderStyles$,
     replicationSaveBehavior$,
     restrictImportFixToAnchor$,
-    secondDimensionMaxValue$,
     selectionToBookmarkEnabled$,
     showCharacterCounter$,
     preferCharacterRatio$,
@@ -56,10 +44,6 @@
     statisticsEnabled$,
     statisticsMergeMode$,
     swipeThreshold$,
-    textIndentation$,
-    textMarginMode$,
-    textMarginValue$,
-    theme$,
     trackerAutoPause$,
     trackerBackwardSkipThreshold$,
     trackerForwardSkipThreshold$,
@@ -67,9 +51,7 @@
     trackerIdleTime$,
     trackerPopupDetection$,
     trackerSkipThresholdAction$,
-    verticalTextOrientation$,
     viewMode$,
-    writingMode$,
     readingGoalsMergeMode$,
     hideSpoilerImageMode$
   } from '$lib/data/store';
@@ -151,34 +133,17 @@
     <SettingsContent
       {activeSettings}
       {storageQuota}
-      bind:selectedTheme={$theme$}
-      bind:fontFamilyGroupOne={$fontFamilyGroupOne$}
-      bind:fontFamilyGroupTwo={$fontFamilyGroupTwo$}
-      bind:fontSize={$fontSize$}
-      bind:lineHeight={$lineHeight$}
-      bind:textIndentation={$textIndentation$}
-      bind:textMarginValue={$textMarginValue$}
       bind:blurImage={$hideSpoilerImage$}
       bind:blurImageMode={$hideSpoilerImageMode$}
       bind:hideFurigana={$hideFurigana$}
       bind:furiganaStyle={$furiganaStyle$}
-      bind:writingMode={$writingMode$}
-      bind:enableFontKerning={$enableVerticalFontKerning$}
-      bind:enableFontVPAL={$enableFontVPAL$}
-      bind:verticalTextOrientation={$verticalTextOrientation$}
-      bind:prioritizeReaderStyles={$prioritizeReaderStyles$}
-      bind:enableTextJustification={$enableTextJustification$}
-      bind:enableTextWrapPretty={$enableTextWrapPretty$}
       bind:hoverFocusEnabled={$hoverFocusEnabled$}
       bind:annotationHoverEnabled={$annotationHoverEnabled$}
       bind:annotationHoverDelay={$annotationHoverDelay$}
-      bind:textMarginMode={$textMarginMode$}
       bind:enableReaderWakeLock={$enableReaderWakeLock$}
       bind:showCharacterCounter={$showCharacterCounter$}
       bind:preferCharacterRatio={$preferCharacterRatio$}
-      bind:viewMode={$viewMode$}
-      bind:secondDimensionMaxValue={$secondDimensionMaxValue$}
-      bind:firstDimensionMargin={$firstDimensionMargin$}
+      viewMode={$viewMode$}
       bind:swipeThreshold={$swipeThreshold$}
       bind:disableWheelNavigation={$disableWheelNavigation$}
       bind:autoPositionOnResize={$autoPositionOnResize$}
@@ -187,7 +152,6 @@
       bind:customReadingPointEnabled={$customReadingPointEnabled$}
       bind:selectionToBookmarkEnabled={$selectionToBookmarkEnabled$}
       bind:enableTapEdgeToFlip={$enableTapEdgeToFlip$}
-      bind:pageColumns={$pageColumns$}
       bind:paginationTransitionMode={$paginationTransitionMode$}
       {persistentStorage}
       {storageRequestPending}

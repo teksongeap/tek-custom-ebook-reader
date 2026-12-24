@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { menuScroll } from '$lib/functions/menu-scroll';
   import {
     faChevronLeft,
     faChevronRight,
@@ -170,7 +171,7 @@
         on:click={() => dispatch('trackerMenuClosed')}><Fa icon={faXmark} /></button
       >
     </header>
-    <div class="scroll">
+    <div class="scroll" use:menuScroll>
       {#if hadError || canSaveStatistics}
         <div class="notice" role="status">
           {hadError ? 'Couldn’t save this session.' : 'Unsaved changes'}
@@ -468,8 +469,6 @@
   }
   .scroll {
     padding: 0 var(--pad) calc(1.5rem + env(safe-area-inset-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   section,
   details {

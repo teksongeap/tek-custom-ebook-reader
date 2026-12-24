@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppSelect from '$lib/components/app-select.svelte';
   import { tick } from 'svelte';
   import { libraryCollections$ as collections$ } from '$lib/data/library-collections';
   import type { LibraryCollection } from './library-organization';
@@ -183,17 +184,16 @@
         on:edit={() => editCollection(collection)}
         on:bookClick
       >
-        <select
-          slot="controls"
-          class="collection-sort"
-          aria-label={`Sort ${collection.name}`}
-          value={collection.sort || 'title'}
-          on:change={(event) => setCollectionSort(collection.id, event.currentTarget.value)}
-        >
-          {#each collectionBookSortOptions as option (option.value)}<option value={option.value}
-              >{option.label}</option
-            >{/each}
-        </select>
+        <div slot="controls" class="collection-sort">
+          <AppSelect
+            id={`sort-${collection.id}`}
+            label={`Sort ${collection.name}`}
+            size="inline"
+            value={collection.sort || 'title'}
+            options={collectionBookSortOptions}
+            on:change={(event) => setCollectionSort(collection.id, event.detail)}
+          />
+        </div>
       </LibraryShelf>
     {/each}
     {#if !$collections$.length}
@@ -294,14 +294,7 @@
   }
   .collection-sort {
     min-width: 0;
-    width: 9rem;
-    max-width: 100%;
-    padding: 0.4rem 1.4rem 0.4rem 0.5rem;
-    border: 1px solid var(--app-surface-border);
-    border-radius: 0.5rem;
-    background-color: var(--background-color);
-    color: var(--app-chrome-muted);
-    font-size: 0.75rem;
+    max-width: 10rem;
   }
   .library-search {
     display: flex;
