@@ -33,6 +33,18 @@ for (const panel of ['contents', 'search', 'annotations'] as const) {
   });
 }
 
+test('All settings leaves feedback to the route and preserves the next ordinary close', () => {
+  const cues: string[] = [];
+  const sound = createReaderPanelSound((cue) => cues.push(cue));
+  sound.update('appearance');
+  sound.dismissForNavigation('appearance');
+  sound.update(undefined);
+  assert.deepEqual(cues, ['open']);
+  sound.update('appearance');
+  sound.update(undefined);
+  assert.deepEqual(cues, ['open', 'open', 'close']);
+});
+
 test('chapter navigation that keeps Contents open preserves its later close cue', () => {
   const cues: string[] = [];
   const sound = createReaderPanelSound((cue) => cues.push(cue));

@@ -2513,6 +2513,7 @@
     {lineAxis}
     on:close={closeAppearance}
     on:settings={() => {
+      panelSound.dismissForNavigation('appearance');
       closeAppearance();
       leaveReader(mergeEntries.SETTINGS.routeId, false);
     }}

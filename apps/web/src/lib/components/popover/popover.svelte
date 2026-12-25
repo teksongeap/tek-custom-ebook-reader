@@ -43,7 +43,7 @@
     isOpen = false;
   }
 
-  export async function toggleOpen(referenceElement?: HTMLElement | Event) {
+  export async function toggleOpen(referenceElement?: HTMLElement | Event, audible = true) {
     if (isOpen) {
       popovers.remove(id);
     } else if (singlePopover) {
@@ -53,7 +53,7 @@
     }
 
     isOpen = !isOpen;
-    if (eventType === 'click') soundDesign.play(isOpen ? 'open' : 'close');
+    if (audible && eventType === 'click') soundDesign.play(isOpen ? 'open' : 'close');
     await tick();
 
     if (isOpen && instance) {
@@ -162,12 +162,17 @@
 <div data-popover class="flex items-center" style={containerStyles}>
   <div
     style={innerContainerStyles}
+    data-sound={eventType === 'click' && !$$slots.icon ? 'none' : undefined}
     use:conditionalClickHandlerAndClass={!$$slots.icon}
     bind:this={contentElement}
   >
     <slot />
   </div>
-  <div use:conditionalClickHandlerAndClass={$$slots.icon} bind:this={iconElement}>
+  <div
+    data-sound={eventType === 'click' && $$slots.icon ? 'none' : undefined}
+    use:conditionalClickHandlerAndClass={$$slots.icon}
+    bind:this={iconElement}
+  >
     <slot name="icon" />
   </div>
 </div>
@@ -186,7 +191,9 @@
       use:externalClose
       use:clickOutside={({ target }) => {
         if (!(target instanceof Element && target.closest('[data-popover]'))) {
-          toggleOpen();
+          // A control that handles its own feedback should not also sound a menu close.
+          const silent = target instanceof Element && target.closest('[data-sound="none"]');
+          toggleOpen(undefined, !silent);
         }
       }}
     >

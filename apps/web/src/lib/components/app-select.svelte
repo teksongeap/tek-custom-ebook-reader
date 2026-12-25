@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { soundDesign } from '$lib/data/sound-design';
   import { menuScroll } from '$lib/functions/menu-scroll';
   import { faCheck, faChevronDown } from '@fortawesome/free-solid-svg-icons';
   import { createEventDispatcher } from 'svelte';
@@ -194,13 +195,16 @@
   title={label}
   bind:this={trigger}
   role="combobox"
+  data-sound="none"
   aria-expanded={open}
   aria-describedby={describedBy}
   aria-haspopup="listbox"
   aria-controls={open ? id + '-list' : undefined}
   aria-activedescendant={open ? id + '-' + active : undefined}
   on:keydown={keydown}
-  on:click={() => {
+  on:click={(event) => {
+    // Queue the tap before building and measuring the list (including font previews).
+    if (event.isTrusted && !event.defaultPrevented && event.button === 0) soundDesign.play('click');
     focus();
     if (open) open = false;
     else expand();

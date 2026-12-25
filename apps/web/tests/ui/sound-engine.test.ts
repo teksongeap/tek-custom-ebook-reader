@@ -20,6 +20,7 @@ const flush = async () => {
 
 function fixture(initialState = 'running') {
   type FakeSource = {
+    buffer?: AudioBuffer;
     frequency: ReturnType<typeof parameter>;
     setPeriodicWave: (wave: Float32Array) => void;
     onended: (() => void) | undefined;
@@ -53,7 +54,10 @@ function fixture(initialState = 'running') {
       value: 0,
       targets: [] as { value: number; at: number }[],
       ramps: [] as { value: number; at: number }[],
-      cancelScheduledValues() {},
+      cancellations: [] as number[],
+      cancelScheduledValues(at: number) {
+        this.cancellations.push(at);
+      },
       setValueAtTime(value: number) {
         this.value = value;
       },
@@ -215,6 +219,115 @@ test('an async save is audible even immediately after a button click', async () 
   assert.deepEqual(f.gains[1].ramps, [{ value: 0, at: end }], 'the click fades before it stops');
   assert.equal(f.sources[0].stops.at(-1), end);
   assert.equal(f.sources[1].stops.at(-1), end);
+});
+
+test('cold and warm toggles start with the same attack and spacing', async () => {
+  const f = fixture();
+  const createWave = f.context.createPeriodicWave;
+  f.context.createPeriodicWave = (real, imaginary) => {
+    f.context.currentTime += 0.02;
+    return createWave(real, imaginary);
+  };
+  f.engine.unlock();
+  for (const start of [0, 2]) {
+    f.engine.play('toggle');
+    await flush();
+    const at = f.context.currentTime + 0.005;
+    assert.deepEqual(
+      f.sources.slice(start).map((node) => node.starts[0]),
+      interfaceSounds.toggle.map((voice) => at + voice.offset)
+    );
+    f.advance();
+  }
+});
+
+test('controls and navigation each play a single buffer with the original note timing', async (t) => {
+  const renders: { offline: ReturnType<typeof fixture>; buffer: AudioBuffer }[] = [];
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'OfflineAudioContext');
+  let complete!: () => void;
+  const rendered = new Promise<void>((resolve) => (complete = resolve));
+  Object.defineProperty(globalThis, 'OfflineAudioContext', {
+    configurable: true,
+    value: function () {
+      const offline = fixture();
+      const buffer = {} as AudioBuffer;
+      renders.push({ offline, buffer });
+      return { ...offline.context, startRendering: () => rendered.then(() => buffer) };
+    }
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'OfflineAudioContext', original);
+    else Reflect.deleteProperty(globalThis, 'OfflineAudioContext');
+  });
+
+  const f = fixture();
+  f.engine.unlock();
+  f.engine.play('toggle');
+  await flush();
+  assert.equal(f.sources.length, 0, 'does not layer live voices over a pending render');
+  const findBuffer = (cue: 'toggle' | 'navigate' | 'click' | 'open' | 'close') => {
+    const starts = interfaceSounds[cue].map((voice) => voice.offset + 0.005);
+    const render = renders.find(
+      ({ offline }) =>
+        offline.sources.length === starts.length &&
+        offline.sources.every((source, i) => source.starts[0] === starts[i])
+    );
+    assert.ok(render);
+    assert.equal(render.offline.sources.length, starts.length);
+    return render.buffer;
+  };
+  const toggle = findBuffer('toggle');
+  const navigation = findBuffer('navigate');
+  assert.notEqual(toggle, navigation);
+  complete();
+  await flush();
+  await flush();
+  assert.equal(f.sources.length, 1);
+  f.advance();
+  f.advance();
+  f.engine.play('toggle');
+  await flush();
+  assert.equal(f.sources.length, 2);
+  assert.ok(f.sources.every((node) => node.buffer === toggle && node.starts.length === 1));
+  f.advance();
+  f.engine.play('navigate');
+  f.engine.play('click');
+  await flush();
+  assert.equal(f.sources.length, 3);
+  assert.equal(f.sources[2].buffer, navigation);
+  assert.equal(f.sources[2].starts.length, 1);
+  assert.equal(f.gains[0].value, 0.24);
+  assert.equal(f.waves.length, 0);
+  f.engine.hush();
+  assert.equal(f.sources[2].stops.at(-1), 3.005);
+
+  f.engine.unlock();
+  await flush();
+  for (const cue of ['click', 'click', 'open', 'close', 'open'] as const) {
+    f.context.currentTime += 0.1;
+    const count: number = f.sources.length;
+    f.engine.play(cue);
+    await flush();
+    assert.equal(f.sources.length, count + 1);
+    assert.equal(f.sources[count].buffer, findBuffer(cue));
+    assert.equal(f.sources[count].starts.length, 1);
+  }
+  assert.equal(f.waves.length, 0, 'no live oscillator layered over the dropdown');
+});
+
+test('fast dropdown reversals fade the earlier chime before the next attack', async () => {
+  const f = fixture();
+  f.engine.unlock();
+  for (const cue of ['open', 'close', 'open'] as const) {
+    const previous = f.sources.length;
+    f.engine.play(cue);
+    await flush();
+    const next = f.sources.slice(previous);
+    assert.equal(next.length, interfaceSounds[cue].length);
+    const start = next[0].starts[0];
+    assert.ok(f.sources.slice(0, previous).every((source) => source.stops.at(-1)! <= start));
+    f.context.currentTime += 0.1;
+  }
 });
 
 test('button clicks stay brief and drop has more body than pickup', async () => {
@@ -487,6 +600,58 @@ test('page motion follows animation phase and only ends when the animation settl
     f.sources.map((source) => source.stops.length),
     stopCounts
   );
+});
+
+test('Fold preserves initial silence even when multiple frames share one audio timestamp', () => {
+  const f = fixture();
+  f.engine.unlock();
+  const motion = f.engine.beginPageMotion('fold');
+  const voices = f.gains.slice(1);
+  assert.equal(voices.length, 2);
+  assert.ok(voices.every((gain) => gain.value === 0));
+  motion.update(0, 0, 1);
+  motion.update(0.04, 4, 1);
+  for (const gain of voices) {
+    assert.deepEqual(gain.cancellations, [0.06], 'only the stall fade can be replaced');
+  }
+  assert.ok(voices[0].targets.at(-2)!.value > 0);
+  assert.equal(voices[1].targets.at(-2)!.value, 0, 'the delayed accent stays silent');
+  f.context.currentTime = 0.1;
+  motion.update(0.5, 3, 1);
+  assert.deepEqual(voices[0].cancellations, [0.06], 'an already running fade is left intact');
+  assert.equal(voices[0].targets.at(-1)!.at, 0.16);
+  motion.cancel();
+});
+
+test('ending in the first audio block never holds the default gain of one', async () => {
+  for (const { id } of pageSoundOptions) {
+    for (const action of ['cancel', 'finish'] as const) {
+      const f = fixture();
+      f.engine.unlock();
+      const motion = f.engine.beginPageMotion(id);
+      motion.update(0.15, 4, 1);
+      await flush();
+      if (id === 'reel') {
+        motion.advance?.();
+        await flush();
+        assert.equal(f.sources[0].stops.at(-1), 0);
+        motion[action]();
+        if (action === 'cancel') assert.equal(f.sources[1].stops.at(-1), 0);
+        continue;
+      }
+      const starts: number[] = [];
+      for (const gain of f.gains.slice(1)) {
+        gain.value = 1;
+        gain.setValueAtTime = (value) => starts.push(value);
+      }
+      motion[action]();
+      assert.deepEqual(
+        starts,
+        f.sources.map(() => 0),
+        id + ' ' + action
+      );
+    }
+  }
 });
 
 test('Fold is the default page sound', async () => {

@@ -5,6 +5,7 @@
   import Popover from '$lib/components/popover/popover.svelte';
   import SoundToggle from '$lib/components/sound-toggle.svelte';
   import { pagePath } from '$lib/data/env';
+  import { soundDesign } from '$lib/data/sound-design';
   import { SortDirection } from '$lib/data/sort-types';
   import { FilesystemStorageHandler } from '$lib/data/storage/handler/filesystem-handler';
   import { StorageKey } from '$lib/data/storage/storage-types';
@@ -99,6 +100,13 @@
     { property: 'progress', label: 'Progress' },
     { property: 'lastBookmarkModified', label: 'Bookmarked' }
   ];
+
+  function switchLibraryView(allBooks: boolean) {
+    if (showAll === allBooks) return;
+    // Queue the cue before Svelte rebuilds the book list in either direction.
+    soundDesign.play('toggle');
+    showAll = allBooks;
+  }
 
   function triggerInput(event: CustomEvent<string>) {
     switch (event.detail) {
@@ -337,14 +345,14 @@
       </div>
       {#if showLibraryViews}
         <nav class="library-view-bar" aria-label="Library views">
-          <div class="settings-tabs library-view-switch">
+          <div class="settings-tabs library-view-switch" data-sound="none">
             <button
               type="button"
               class="settings-tab-button"
               disabled={selectMode}
               class:settings-tab-button--active={!showAll}
               aria-pressed={!showAll}
-              on:click={() => (showAll = false)}>Your shelves</button
+              on:click={() => switchLibraryView(false)}>Your shelves</button
             >
             <button
               type="button"
@@ -352,7 +360,7 @@
               disabled={selectMode}
               class:settings-tab-button--active={showAll}
               aria-pressed={showAll}
-              on:click={() => (showAll = true)}
+              on:click={() => switchLibraryView(true)}
               >All books <span
                 class="library-book-count"
                 aria-label={`${bookCount} ${bookCount === 1 ? 'book' : 'books'}`}>{bookCount}</span
@@ -381,6 +389,7 @@
             class="app-toolbar-button"
             href={pagePath + mergeEntries.SETTINGS.routeId}
             title="Settings"
+            data-sound="none"
           >
             <Fa icon={mergeEntries.SETTINGS.icon} /><span class="app-toolbar-label">Settings</span>
           </a>

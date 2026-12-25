@@ -51,6 +51,16 @@ export function createPageMotionSound(
   let finishing = false;
   const gather = style === 'gather' || style === 'current';
   let endedVoices = 0;
+  let fadeAt = -Infinity;
+  let firstUpdate: number | undefined;
+
+  function holdLevel(gain: AudioParam, now: number) {
+    // Before the first audio block is rendered, .value can still report the
+    // default gain of 1. No sound has reached the output yet in that case.
+    const held = firstUpdate === undefined || now <= firstUpdate ? 0 : gain.value;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(held, now);
+  }
 
   const close = (release = 0.005) => {
     if (closed) return;
@@ -58,9 +68,7 @@ export function createPageMotionSound(
     for (const { source, gain } of voices) {
       try {
         const now = context.currentTime;
-        const held = gain.gain.value;
-        gain.gain.cancelScheduledValues(now);
-        gain.gain.setValueAtTime(held, now);
+        holdLevel(gain.gain, now);
         gain.gain.setTargetAtTime(0, now, release / 7);
         source.stop(now + release);
       } catch (_) {
@@ -110,6 +118,8 @@ export function createPageMotionSound(
       const scoreTime = gather ? gatherLandingTime - remaining : phase * duration;
       const energy = Math.min(1, Math.sqrt(Math.abs(speed) / 4));
       const now = context.currentTime;
+      firstUpdate ??= now;
+      const nextFade = now + 0.06;
       try {
         score.forEach((voice, index) => {
           const { source, gain, pan } = voices[index];
@@ -120,12 +130,15 @@ export function createPageMotionSound(
           source.frequency.setTargetAtTime(sample(voice.frequency, time), now, 0.012);
           if (pan && voice.pan)
             pan.pan.setTargetAtTime(sample(voice.pan, time) * direction, now, 0.012);
-          gain.gain.cancelScheduledValues(now);
+          // Cancel only the pending stall fade. On the first frame, cancelling at
+          // 'now' can erase the initial zero gain and expose the default gain of 1.
+          if (fadeAt > now) gain.gain.cancelScheduledValues(fadeAt);
           gain.gain.setTargetAtTime(level, now, gather ? 0.006 : 0.01);
           // A second target fades from the current level even if frames stall.
-          gain.gain.setTargetAtTime(0, now + 0.06, 0.009);
+          gain.gain.setTargetAtTime(0, nextFade, 0.009);
           source.stop(now + 2);
         });
+        fadeAt = nextFade;
       } catch (_) {
         close();
       }
@@ -142,13 +155,12 @@ export function createPageMotionSound(
       }
       finishing = true;
       const now = context.currentTime;
+      firstUpdate ??= now;
       try {
         score.forEach((voice, index) => {
           const { source, gain } = voices[index];
           const localTime = gatherLandingTime - voice.offset;
-          const held = gain.gain.value;
-          gain.gain.cancelScheduledValues(now);
-          gain.gain.setValueAtTime(held, now);
+          holdLevel(gain.gain, now);
           if (localTime >= 0)
             gain.gain.linearRampToValueAtTime(sample(voice.gain, localTime), now + 0.006);
           for (const point of voice.gain) {

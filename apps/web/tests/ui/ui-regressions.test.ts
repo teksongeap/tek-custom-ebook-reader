@@ -143,6 +143,12 @@ test('library tabs stay on the originating view until selection mode ends', () =
       const tabs = [...document.querySelectorAll<HTMLButtonElement>('.library-view-switch button')];
       assert.equal(tabs.length, 2);
       assert.deepEqual(
+        tabs.map(getControlSound),
+        [undefined, undefined],
+        'no extra document click'
+      );
+      assert.equal(getControlSound(tabs[1].querySelector('.library-book-count')!), undefined);
+      assert.deepEqual(
         tabs.map((tab) => tab.disabled),
         [selectMode, selectMode]
       );
@@ -153,6 +159,28 @@ test('library tabs stay on the originating view until selection mode ends', () =
       assert.ok(tabs[Number(showAll)].classList.contains('settings-tab-button--active'));
     }
   }
+});
+
+test('toolbar menu triggers leave both the icon and label sound to the popover', () => {
+  const { html } = renderLibraryHeader({ hasBooks: true, bookCount: 2, selectedCount: 0 });
+  const header = JSDOM.fragment(html);
+  for (const label of ['Import books', 'More library actions']) {
+    const trigger = header.querySelector(`button[title="${label}"]`)!;
+    assert.equal(getControlSound(trigger), undefined);
+    assert.equal(getControlSound(trigger.querySelector('svg')!), undefined);
+  }
+  assert.equal(
+    getControlSound(header.querySelector('button[title="Import books"] span')!),
+    undefined
+  );
+});
+
+test('the library Settings link suppresses menu dismissal and button sounds', () => {
+  const { html } = renderLibraryHeader({ hasBooks: true, bookCount: 2, selectedCount: 0 });
+  const link = JSDOM.fragment(html).querySelector('a[title="Settings"]')!;
+  assert.equal(link.getAttribute('data-sound'), 'none');
+  assert.equal(getControlSound(link.querySelector('svg')!), undefined);
+  assert.equal(getControlSound(link.querySelector('span')!), undefined);
 });
 
 test('selection mode exposes both selected and unselected toggle states', () => {
@@ -587,6 +615,8 @@ test('Font pickers preserve installed font names and defer the menu until opened
       try {
         const { document } = dom.window;
         const trigger = document.querySelector('[role="combobox"]')!;
+        assert.equal(getControlSound(trigger), undefined, 'the picker owns its tap');
+        assert.equal(getControlSound(trigger.querySelector('.chevron svg')!), undefined);
         assert.equal(trigger.getAttribute('aria-expanded'), 'false');
         assert.equal(trigger.getAttribute('aria-haspopup'), 'listbox');
         assert.equal(document.querySelector('label')?.htmlFor, trigger.id);

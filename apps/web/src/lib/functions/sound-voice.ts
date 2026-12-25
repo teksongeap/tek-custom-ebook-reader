@@ -26,7 +26,7 @@ const spectra = {
   tap: [1, 0.36, 0.21, 0.12, 0.065, 0.028, 0.01]
 };
 type Timbre = keyof typeof spectra;
-const waves = new WeakMap<AudioContext, Partial<Record<Timbre, PeriodicWave>>>();
+const waves = new WeakMap<BaseAudioContext, Partial<Record<Timbre, PeriodicWave>>>();
 
 export interface SoundPoint {
   time: number;
@@ -84,7 +84,7 @@ export function strike(
 }
 
 /** Use the same instrument and stereo routing for previews and live gestures. */
-export function createVoice(context: AudioContext, destination: AudioNode, score: SoundVoice) {
+export function createVoice(context: BaseAudioContext, destination: AudioNode, score: SoundVoice) {
   const bank = waves.get(context) ?? {};
   const { timbre } = score;
   if (!bank[timbre]) {
@@ -110,4 +110,40 @@ export function createVoice(context: AudioContext, destination: AudioNode, score
     pan?.disconnect();
   };
   return { source, gain, pan, disconnect };
+}
+
+function automate(parameter: AudioParam, points: SoundPoint[], at: number) {
+  points.forEach((point, index) => {
+    const time = at + point.time;
+    if (index === 0) parameter.setValueAtTime(point.value, time);
+    else if (point.curve === 'exponential')
+      parameter.exponentialRampToValueAtTime(point.value, time);
+    else parameter.linearRampToValueAtTime(point.value, time);
+  });
+}
+
+// Keep the same scheduling lead in both paths, including fractional sample offsets.
+export const soundLeadTime = 0.005;
+
+/** Both live and offline playback use the authored curves and offsets. */
+export function scheduleVoice(
+  { source, gain, pan }: ReturnType<typeof createVoice>,
+  voice: SoundVoice,
+  at: number
+) {
+  const start = at + voice.offset;
+  automate(source.frequency, voice.frequency, start);
+  automate(gain.gain, voice.gain, start);
+  if (pan && voice.pan) automate(pan.pan, voice.pan, start);
+  source.start(start);
+  source.stop(start + voice.duration + 0.005);
+}
+
+export async function renderSoundBuffer(score: SoundVoice[], sampleRate: number) {
+  const duration = soundLeadTime + Math.max(...score.map((voice) => voice.offset + voice.duration));
+  const context = new OfflineAudioContext(2, Math.ceil(duration * sampleRate), sampleRate);
+  for (const voice of score) {
+    scheduleVoice(createVoice(context, context.destination, voice), voice, soundLeadTime);
+  }
+  return context.startRendering();
 }

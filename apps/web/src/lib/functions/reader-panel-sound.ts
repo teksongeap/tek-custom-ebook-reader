@@ -22,6 +22,10 @@ export function createReaderPanelSound(play: (cue: 'open' | 'close' | 'navigate'
     navigate(panel: ReaderPanel, closesPanel = true) {
       closingAfterJump = closesPanel ? panel : undefined;
       play('navigate');
+    },
+    // A route change supplies its own navigation sound after the page loads.
+    dismissForNavigation(panel: ReaderPanel) {
+      if (active === panel) closingAfterJump = panel;
     }
   };
 }

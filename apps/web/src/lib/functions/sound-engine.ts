@@ -18,7 +18,7 @@ import {
 import { getShelfSoundVoices } from './collapse-sound.ts';
 import { createCarouselMotion, loadCarouselBuffer, type CarouselMotion } from './carousel-sound.ts';
 import { interfaceSounds } from './interface-sounds.ts';
-import { createVoice, type SoundPoint } from './sound-voice.ts';
+import { createVoice, renderSoundBuffer, scheduleVoice, soundLeadTime } from './sound-voice.ts';
 
 export type SoundCue =
   | 'click'
@@ -66,13 +66,14 @@ const priority: Record<SoundCue, number> = {
 interface PlayingCue {
   cue: SoundCue;
   output: GainNode;
-  sources: Set<OscillatorNode>;
+  sources: Set<AudioScheduledSourceNode>;
 }
 
 /** Small, offline sound palette. The context is created only from a user gesture. */
 export class SoundEngine {
   private context: AudioContext | undefined;
   private master: GainNode | undefined;
+  private buffers = new Map<SoundCue, AudioBuffer | Promise<AudioBuffer | undefined>>();
   private playing = new Set<PlayingCue>();
   private enabled = true;
   private volume = 0.4;
@@ -123,6 +124,22 @@ export class SoundEngine {
         this.master = this.context.createGain();
         this.master.gain.value = this.volume * 0.6;
         this.master.connect(this.context.destination);
+        // A dropdown's shortest attack lasts under 2 ms. Render it ahead of
+        // layout so the audio thread always gets the complete attack from silence.
+        // The master still applies the user's volume at playback time.
+        if (typeof OfflineAudioContext !== 'undefined') {
+          for (const cue of ['click', 'toggle', 'navigate', 'open', 'close'] as const) {
+            const pending = renderSoundBuffer(interfaceSounds[cue], this.context.sampleRate).catch(
+              () => undefined
+            );
+            this.buffers.set(cue, pending);
+            void pending.then((buffer) => {
+              if (this.disposed) return;
+              if (buffer) this.buffers.set(cue, buffer);
+              else this.buffers.delete(cue);
+            });
+          }
+        }
       }
       if (this.context.state !== 'running' && this.context.state !== 'closed' && !this.resuming) {
         this.resuming = this.context
@@ -210,7 +227,7 @@ export class SoundEngine {
           this.instantCarousel ??= this.startCarousel(true);
           this.instantCarousel.advance();
         } else {
-          this.render(next.cue, now + 0.005, next.pageStyle);
+          this.render(next.cue, next.pageStyle);
         }
       } catch (_) {
         // A device disconnect or browser interruption should remain silent.
@@ -282,12 +299,7 @@ export class SoundEngine {
       return;
 
     try {
-      const group = this.render(
-        cue,
-        this.context.currentTime + 0.005,
-        this.pageSoundStyle,
-        duration
-      );
+      const group = this.render(cue, this.pageSoundStyle, duration);
       return () => {
         if (this.playing.has(group)) this.release(group);
       };
@@ -304,6 +316,7 @@ export class SoundEngine {
     if (this.context && this.context.state !== 'closed') void this.context.close().catch(() => {});
     this.context = undefined;
     this.master = undefined;
+    this.buffers.clear();
   }
 
   private stop() {
@@ -335,7 +348,7 @@ export class SoundEngine {
     }
   }
 
-  private render(cue: SoundCue, at: number, pageStyle: PageSoundStyle, shelfDuration?: number) {
+  private render(cue: SoundCue, pageStyle: PageSoundStyle, shelfDuration?: number) {
     const context = this.context!;
     const score =
       cue === 'page'
@@ -343,6 +356,16 @@ export class SoundEngine {
         : cue === 'collapse' || cue === 'expand'
           ? getShelfSoundVoices(cue, shelfDuration)
           : interfaceSounds[cue];
+    if (cue === 'toggle' || cue === 'navigate') {
+      for (const group of this.playing) if (group.cue === cue) this.release(group);
+    }
+    // The menu chimes outlast the click cooldown. Fade the previous state
+    // before the next attack, including when a pending render is still loading.
+    if (cue === 'open' || cue === 'close') {
+      for (const group of this.playing) {
+        if (group.cue === 'open' || group.cue === 'close') this.release(group);
+      }
+    }
     let count = score.length;
     for (const group of this.playing) count += group.sources.size;
     // Keep the newest gesture audible even while a chord is ringing out.
@@ -355,12 +378,8 @@ export class SoundEngine {
     const group: PlayingCue = { cue, output: context.createGain(), sources: new Set() };
     group.output.connect(this.master!);
     this.playing.add(group);
-    for (const voice of score) {
-      const start = at + voice.offset;
-      const { source, gain, pan, disconnect } = createVoice(context, group.output, voice);
-      this.automate(source.frequency, voice.frequency, start);
-      this.automate(gain.gain, voice.gain, start);
-      if (pan && voice.pan) this.automate(pan.pan, voice.pan, start);
+    const track = (source: AudioScheduledSourceNode, disconnect: () => void) => {
+      group.sources.add(source);
       source.onended = () => {
         disconnect();
         group.sources.delete(source);
@@ -369,20 +388,40 @@ export class SoundEngine {
           this.playing.delete(group);
         }
       };
-      source.start(start);
-      group.sources.add(source);
-      source.stop(start + voice.duration + 0.005);
-    }
+    };
+    const start = (buffer?: AudioBuffer) => {
+      if (buffer) {
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(group.output);
+        track(source, () => source.disconnect());
+        source.start();
+        return;
+      }
+      // Choose a common start after potentially slow waveform creation.
+      const voices = score.map((voice) => createVoice(context, group.output, voice));
+      const at = context.currentTime + soundLeadTime;
+      voices.forEach((nodes, index) => {
+        track(nodes.source, nodes.disconnect);
+        scheduleVoice(nodes, score[index], at);
+      });
+    };
+    const buffer = this.buffers.get(cue);
+    if (buffer instanceof Promise) {
+      const requestedAt = performance.now();
+      void buffer
+        .then((result) => {
+          if (!this.playing.has(group)) return;
+          if (
+            !this.isVisible() ||
+            context.state !== 'running' ||
+            performance.now() - requestedAt > 200
+          )
+            return this.release(group);
+          start(result);
+        })
+        .catch(() => this.release(group));
+    } else start(buffer);
     return group;
-  }
-
-  private automate(parameter: AudioParam, points: SoundPoint[], at: number) {
-    points.forEach((point, index) => {
-      const time = at + point.time;
-      if (index === 0) parameter.setValueAtTime(point.value, time);
-      else if (point.curve === 'exponential')
-        parameter.exponentialRampToValueAtTime(point.value, time);
-      else parameter.linearRampToValueAtTime(point.value, time);
-    });
   }
 }

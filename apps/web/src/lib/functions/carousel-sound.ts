@@ -44,6 +44,11 @@ export function createCarouselMotion(
     const now = context.currentTime;
     const { source, gain } = active;
     active = undefined;
+    // A stroke superseded in the same audio block has no audible tail to fade.
+    if (now <= lastAdvance) {
+      source.stop(now);
+      return;
+    }
     gain.gain.cancelScheduledValues(now);
     gain.gain.setTargetAtTime(0, now, 0.001);
     source.stop(now + 0.005);
